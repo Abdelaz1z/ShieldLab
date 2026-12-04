@@ -106,6 +106,11 @@ def _workspace_links() -> None:
     try:
         st.page_link(
             "app.py",
+            label=i18n.t("home"),
+            icon=":material/home:",
+        )
+        st.page_link(
+            "pages/0_Barrier_Assessment.py",
             label=i18n.t("barrier_assessment"),
             icon=":material/calculate:",
         )
@@ -147,6 +152,7 @@ def _active_workspace_html(active_label: str) -> str:
 
 def render_sidebar(active_workspace: str) -> None:
     workspace_keys = {
+        "home": "home",
         "calculator": "barrier_assessment",
         "room": "room_designer",
         "draw": "draw_survey",

@@ -26,7 +26,7 @@ from ui.room_results import RoomAssessment, row_status_for
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_PATH = ROOT / "app.py"
+APP_PATH = ROOT / "pages" / "0_Barrier_Assessment.py"
 ROOM_APP_PATH = ROOT / "pages" / "1_Room_Designer.py"
 
 
@@ -477,7 +477,8 @@ def test_language_toggle_renders_matching_direction_and_calculator_copy(
 
 
 def test_arabic_language_survives_room_navigation_and_json_load():
-    app = _run_app(APP_PATH)
+    # Start from the real entry script so page paths resolve as they do live.
+    app = _run_app(ROOT / "app.py")
     app.sidebar.segmented_control(key="_sl_language_control").select("ar").run()
 
     app.switch_page("pages/1_Room_Designer.py").run()
@@ -501,7 +502,7 @@ def test_arabic_language_survives_room_navigation_and_json_load():
     assert i18n.MESSAGES["ar"]["room_title"] in _rendered_markup(app)
     assert not app.exception
 
-    app.switch_page("app.py").run()
+    app.switch_page("pages/0_Barrier_Assessment.py").run()
     assert app.session_state[i18n.LANGUAGE_KEY] == "ar"
     assert i18n.MESSAGES["ar"]["calculator_title"] in _rendered_markup(app)
     assert not app.exception
@@ -551,3 +552,27 @@ def test_language_switch_preserves_calculator_inputs_layers_and_decision():
 
 
 
+
+
+HOME_PATH = ROOT / "app.py"
+
+
+@pytest.mark.parametrize("language, direction", [("en", "ltr"), ("ar", "rtl")])
+def test_home_page_renders_in_both_languages_with_workspace_links(language, direction):
+    from ui import home
+
+    app = AppTest.from_file(str(HOME_PATH), default_timeout=60)
+    app.session_state[i18n.LANGUAGE_KEY] = language
+    app.run()
+    assert not app.exception
+
+    markup = _rendered_markup(app)
+    copy = home._COPY[language]
+    assert html.escape(copy["h1_b"]) in markup
+    assert f'dir="{direction}"' in markup
+    # The plan and status icons are inline SVG; st.html would strip them.
+    assert 'role="img"' in markup
+    assert not list(app.get("html"))
+
+    page_labels = {link.proto.label for link in app.get("page_link")}
+    assert {copy["cta_room"], copy["cta_barrier"], copy["cta_draw"]} <= page_labels
