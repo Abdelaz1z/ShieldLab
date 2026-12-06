@@ -44,3 +44,77 @@ It applies only where no measured broad-beam dataset exists for that beam
 Gypsum, glass, brick, wood and barite concrete have no ANS-6.4.3 medium and stay
 narrow-beam (`PATH_NARROW`); equivalent-Z interpolation (standard §4.4) is on the
 roadmap.
+
+## Steel for radionuclides — `radionuclides.json` → `shielding.steel`
+
+Steel had no broad-beam dataset for any radionuclide, so it was evaluated
+narrow-beam (optimistic) and kept out of room walls and the optimiser's badges.
+It now has a **derived, cross-validated Archer fit** for each of the app's
+radionuclides (`tools/derive_steel_tvl.py`).
+
+**Derivation.** `shieldlab/physics/spectra.py` carries every photon line of at least
+100 keV through the ANS-6.4.3 point kernel for iron (above) and sums the lines by their
+unshielded air kerma: `T(x) = Σ wᵢ Tᵢ(x)`, `wᵢ ∝ yᵢ Eᵢ (μen/ρ)air(Eᵢ)`.
+
+| Input | Source |
+|---|---|
+| Photon lines (keV, photons/decay ≥ 0.1 %) | ENSDF evaluations via the IAEA LiveChart API (`photon_lines.json`, `tools/fetch_photon_lines.py`; evaluation authors and cut-off dates recorded per nuclide). Cross-checked against the NNDC table already in `room/surrogate_e.py` |
+| (μen/ρ) of air | NIST, Hubbell & Seltzer, <https://physics.nist.gov/PhysRefData/XrayMassCoef/ComTab/air.html> |
+| Steel point kernel | NUREG/CR-5740 (ANS-6.4.3), iron; steel density 7800 kg/m³ (SRS 47) |
+
+Photons below 100 keV (K x-rays, I-131's 80 keV and Lu-177's 72 keV gammas) are left out
+and the weights renormalised: through steel each transmits less than the kept lines at
+every depth, so this raises T (tested).
+
+**Published broad-beam steel data used for validation**
+
+| Source | What | How it was read |
+|---|---|---|
+| IAEA SRS 47 (2006), Table 22, p. 109, citing NCRP 49 App. D | HVL₁, TVL₁ and large-attenuation TVL of steel for Co-60, Cs-137, Ir-192 | `www-pub.iaea.org/MTCD/Publications/PDF/Pub1223_web.pdf`, page image checked |
+| AAPM TG-108 (Madsen et al. 2006), Table V | Archer fit of Monte-Carlo broad-beam 511 keV transmission in iron: α = 0.5704 cm⁻¹, β = −0.3063 cm⁻¹, γ = 0.6326 | The report is behind the publisher; Table V was read in two AAPM-hosted 2007 Summer School handouts (G. D. Frey; J. A. Anderson) |
+
+**Method vs published** (thickness in mm; ratio = published / derived transmission)
+
+| Nuclide | Published HVL₁ / TVL₁ / TVL | Derived HVL₁ / TVL₁ / TVL₂ / TVL₃ / deep TVL | T_pub / T_der at 50 / 100 / 150 / 200 / 250 / 300 mm |
+|---|---|---|---|
+| Co-60 | 35 / 87 / 71 | 39.6 / 97.1 / 70.6 / 66.1 / 62.2 | 0.69 / 0.72 / 0.71 / 0.78 / 0.90 / **1.08** |
+| Cs-137 | 30 / 69 / 53 | 32.1 / 74.4 / 52.0 / 48.6 / 45.4 | 0.71 / 0.79 / 0.90 / **1.14** / **1.57** / **2.29** |
+| Ir-192 | 19 / 49 / 43 | 25.9 / 58.8 / 42.9 / 42.2 / 42.5 | 0.60 / 0.59 / 0.63 / 0.66 / 0.68 / 0.69 |
+| F-18 (TG-108) | 21.7 / 58.0 / 43.3, 41.0, deep 40.4 | 29.2 / 66.4 / 45.9 / 43.0 / 40.2 | 0.70 / 0.57 / 0.48 / 0.45 / 0.45 / – |
+
+The method is **more conservative** than every published curve in the first decades,
+and at every depth for Ir-192 and for 511 keV (TG-108, modern Monte Carlo, agrees on the
+deep TVL: 40.4 vs 40.2 mm). NCRP 49's single "large-attenuation" TVL for Cs-137 (53 mm)
+and Co-60 (71 mm) exceeds the point kernel's below T ≈ 1e-3 and 1e-4: the kernel gives
+45–47 mm at 662 keV, consistent with iron's tabulated build-up growth, so NCRP 49's
+value looks like a rounded engineering envelope — but it is the more conservative one.
+Applied to the app:
+
+* **F-18**: the fit target is the larger of the derived curve and TG-108's.
+* **I-131**: below T = 1e-3 its transmitted kerma is carried by its 637 and 723 keV
+  lines, where the Cs-137 comparison stops being conservative. Its steel entry has
+  `review_below_transmission = 1e-3`: a thicker steel layer is still evaluated but the
+  result asks for qualified review (`solver.model_review_reasons`). Imposing Cs-137's
+  53 mm TVL on I-131 instead was tried and rejected: one Archer curve could not follow
+  it and over-estimated by 10×.
+* Tc-99m, Lu-177: no published steel data were accessible; derived only.
+
+**Fit.** The Archer model `B(x) = [(1+β/α) e^{αγx} − β/α]^{−1/γ}` is fitted by least
+squares in ln B and then held **at or above** the target wherever the target is ≤ 0.9,
+down to T = 1e-6, with an asymptotic TVL (ln 10/α) no shorter than the target's last
+decade. Parameters are rounded in the conservative direction. Below T = 1e-6 a steel
+layer asks for review.
+
+| Nuclide | α (mm⁻¹) | β (mm⁻¹) | γ | HVL₁ | TVL₁ | TVLₑ | Max fit / derived | Thin-layer shortfall* | Review below T |
+|---|---|---|---|---|---|---|---|---|---|
+| Tc-99m | 0.146425 | −0.134761 | 2.090933 | 12.2 | 24.0 | 15.7 | 1.20 | 8.0 % | 1e-6 |
+| Lu-177 | 0.080999 | −0.071387 | 2.292898 | 19.0 | 39.9 | 28.4 | 1.72 | 4.0 % | 1e-6 |
+| I-131 | 0.051502 | −0.046673 | 2.906303 | 28.4 | 60.5 | 44.7 | 1.41 | 4.6 % | 1e-3 |
+| F-18 | 0.054040 | −0.046524 | 1.226687 | 35.7 | 71.6 | 42.6 | 1.56 | 4.8 % | 1e-6 |
+
+\* Layers transmitting more than 90 %: the point kernel exceeds 1 there and is capped,
+which no attenuating curve can follow. Every fit transmits more than the old
+narrow-beam estimate at every thickness tested.
+
+Validation tests: `tests/test_steel_radionuclide.py` (re-derives the curve with the
+runtime code; the numbers above are in `tests/data/steel_tvl_validation.json`).

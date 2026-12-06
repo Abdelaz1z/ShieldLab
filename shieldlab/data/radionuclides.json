@@ -5,6 +5,8 @@
 
   "_derived_materials_note": "The barite_concrete and brick TVLs are DERIVED, not tabulated: TVL_new(E) = TVL_concrete(E) * mu_concrete(E) / mu_new(E), where mu is the narrow-beam linear attenuation from an elemental NIST/XCOM mixture rule over PNNL-15870 compositions (barite Type BA; common silica brick). That mixture rule is the one used to design the 464-row analog Monte-Carlo materials campaign of this project's thesis and was self-checked there against the frozen Tier-B anchors (lead/steel exact, concrete within a few %). Scaling a BROAD-beam TVL by the narrow-beam mu ratio inherits concrete's measured buildup. For brick (Zeff ~12 vs concrete ~13) that is near-exact. For barite concrete (Zeff ~42) the true buildup factor is SMALLER than concrete's, so these TVLs are an OVER-estimate -> the resulting wall is CONSERVATIVE (thicker than strictly needed). Densities are the app's materials.json values (concrete 2350, barite 3450, brick 1800 kg/m3). Replace with manufacturer/measured broad-beam data when available.",
 
+  "_steel_note": "Steel entries are DERIVED, not tabulated: every ENSDF photon line >= 100 keV (photon_lines.json) is carried through the ANS-6.4.3 point kernel for iron (NUREG/CR-5740 G-P exposure build-up, mu without coherent scattering, Table 7 shield-tissue factor) and the lines are summed by unshielded air kerma; the Archer model is then fitted at or above that curve, and above every published curve, down to T = 1e-6 (tools/derive_steel_tvl.py). Below review_below_transmission a steel layer needs qualified review. Cross-validated against IAEA SRS 47 Table 22 (NCRP 49) and AAPM TG-108 Table V; see tests/data/steel_tvl_validation.json and docs/DATA_SOURCES.md.",
+
   "radionuclides": {
     "I-131": {
       "label": "Iodine-131 (radioiodine therapy)",
@@ -20,7 +22,8 @@
         "lead":     {"HVL_mm": 2.48, "TVL_mm": 10.5},
         "concrete": {"HVL_mm": 17.9, "TVL_mm": 186, "HVL_note": "HVL approx TVL/3.32"},
         "barite_concrete": {"HVL_mm": 29.7, "TVL_mm": 98.7, "derived": "_derived_materials_note"},
-        "brick":           {"HVL_mm": 73.8, "TVL_mm": 245.1, "derived": "_derived_materials_note"}
+        "brick":           {"HVL_mm": 73.8, "TVL_mm": 245.1, "derived": "_derived_materials_note"},
+        "steel":           {"archer": {"alpha_per_mm": 0.051502, "beta_per_mm": -0.046673, "gamma": 2.906303}, "HVL1_mm": 28.4, "TVL1_mm": 60.5, "TVLe_mm": 44.7, "fit_range": {"min_transmission": 1e-06, "max_thickness_mm": 277.0}, "review_below_transmission": 0.001, "derived": "_steel_note", "basis": ["ANS-6.4.3 point kernel over the ENSDF spectrum (lines >= 100 keV)"], "ref": ["NUREG_CR5740", "IAEA_LIVECHART", "HUBBELL", "SRS47"]}
       },
       "use": "therapy_room"
     },
@@ -37,7 +40,8 @@
         "lead":     {"HVL_mm": 0.243, "TVL_mm": 0.870},
         "concrete": {"HVL_mm": 36.7, "TVL_mm": 122, "HVL_note": "HVL approx TVL/3.32"},
         "barite_concrete": {"HVL_mm": 6.5, "TVL_mm": 21.6, "derived": "_derived_materials_note"},
-        "brick":           {"HVL_mm": 48.7, "TVL_mm": 161.6, "derived": "_derived_materials_note"}
+        "brick":           {"HVL_mm": 48.7, "TVL_mm": 161.6, "derived": "_derived_materials_note"},
+        "steel":           {"archer": {"alpha_per_mm": 0.146425, "beta_per_mm": -0.134761, "gamma": 2.090933}, "HVL1_mm": 12.2, "TVL1_mm": 24.0, "TVLe_mm": 15.7, "fit_range": {"min_transmission": 1e-06, "max_thickness_mm": 101.0}, "review_below_transmission": 1e-06, "derived": "_steel_note", "basis": ["ANS-6.4.3 point kernel over the ENSDF spectrum (lines >= 100 keV)"], "ref": ["NUREG_CR5740", "IAEA_LIVECHART", "HUBBELL"]}
       },
       "use": "imaging_room"
     },
@@ -55,7 +59,8 @@
         "lead":     {"HVL_mm": 4.75, "TVL_mm": 15.4},
         "concrete": {"HVL_mm": 61.4, "TVL_mm": 204, "HVL_note": "HVL approx TVL/3.32"},
         "barite_concrete": {"HVL_mm": 37.7, "TVL_mm": 125.1, "derived": "_derived_materials_note"},
-        "brick":           {"HVL_mm": 81.0, "TVL_mm": 268.8, "derived": "_derived_materials_note"}
+        "brick":           {"HVL_mm": 81.0, "TVL_mm": 268.8, "derived": "_derived_materials_note"},
+        "steel":           {"archer": {"alpha_per_mm": 0.05404, "beta_per_mm": -0.046524, "gamma": 1.226687}, "HVL1_mm": 35.7, "TVL1_mm": 71.6, "TVLe_mm": 42.6, "fit_range": {"min_transmission": 1e-06, "max_thickness_mm": 277.0}, "review_below_transmission": 1e-06, "derived": "_steel_note", "basis": ["ANS-6.4.3 point kernel over the ENSDF spectrum (lines >= 100 keV)", "TG-108 Table V iron fit (511 keV)"], "ref": ["NUREG_CR5740", "IAEA_LIVECHART", "HUBBELL", "TG108", "AAPM_SS2007"]}
       },
       "use": "pet_ct"
     },
@@ -72,7 +77,8 @@
         "lead":     {"HVL_mm": 0.511, "TVL_mm": 1.99},
         "concrete": {"HVL_mm": 40.4, "TVL_mm": 134, "HVL_note": "HVL approx TVL/3.32"},
         "barite_concrete": {"HVL_mm": 13.5, "TVL_mm": 44.9, "derived": "_derived_materials_note"},
-        "brick":           {"HVL_mm": 53.3, "TVL_mm": 176.8, "derived": "_derived_materials_note"}
+        "brick":           {"HVL_mm": 53.3, "TVL_mm": 176.8, "derived": "_derived_materials_note"},
+        "steel":           {"archer": {"alpha_per_mm": 0.080999, "beta_per_mm": -0.071387, "gamma": 2.292898}, "HVL1_mm": 19.0, "TVL1_mm": 39.9, "TVLe_mm": 28.4, "fit_range": {"min_transmission": 1e-06, "max_thickness_mm": 175.0}, "review_below_transmission": 1e-06, "derived": "_steel_note", "basis": ["ANS-6.4.3 point kernel over the ENSDF spectrum (lines >= 100 keV)"], "ref": ["NUREG_CR5740", "IAEA_LIVECHART", "HUBBELL"]}
       },
       "use": "therapy_room"
     }

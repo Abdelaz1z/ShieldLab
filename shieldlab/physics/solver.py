@@ -66,6 +66,9 @@ def model_review_reasons(source: src.SourceTerm, barrier: ba.Barrier) -> list[st
                             for note in bm.buildup_notes(c.beam, layer.material,
                                                          layer.thickness_mm)})
     reasons.extend("ANS-6.4.3 point kernel: " + note for note in buildup_notes)
+    reasons.extend(sorted({note for layer in layers for c in source.components
+                           for note in bm.radionuclide_review_notes(
+                               c.beam, layer.material, layer.thickness_mm)}))
     return reasons
 
 

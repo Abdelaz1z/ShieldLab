@@ -141,6 +141,9 @@ def equivalent_thickness_mm(beam: bm.Beam, B_target: float, material: str) -> fl
         if tvl:
             return tx.tvl_thickness_for_B(B_target, tvl[0], tvl[1])
     if beam.kind == bm.KIND_RADIONUCLIDE:
+        archer = bm._radionuclide_archer(beam, material)
+        if archer:
+            return tx.archer_thickness_for_B(B_target, *archer)
         tvl = bm._radionuclide_tvl(beam, material)
         if tvl:
             return tx.tvl_thickness_for_B(B_target, tvl[0], tvl[1])

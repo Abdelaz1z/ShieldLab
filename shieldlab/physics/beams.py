@@ -124,17 +124,49 @@ def _megavoltage_tvl(beam: Beam, material: str):
     return v, v
 
 
-def _radionuclide_tvl(beam: Beam, material: str):
-    """Return (tvl1_mm, tvle_mm) for a radionuclide + material (broad-beam TVL)."""
-    data = dl.radionuclides()
-    nuc = data["radionuclides"].get(beam.nuclide)
+def _radionuclide_entry(beam: Beam, material: str) -> Optional[dict]:
+    nuc = dl.radionuclides()["radionuclides"].get(beam.nuclide)
     if not nuc:
         return None
-    shield = nuc.get("shielding", {})
-    if material in shield and "TVL_mm" in shield[material]:
-        v = shield[material]["TVL_mm"]
+    entry = nuc.get("shielding", {}).get(material)
+    return entry if isinstance(entry, dict) else None
+
+
+def _radionuclide_archer(beam: Beam, material: str):
+    """Return (alpha, beta per mm, gamma) of a broad-beam Archer fit, or None.
+
+    Steel's fits are derived from the ANS-6.4.3 point kernel over the nuclide's ENSDF
+    spectrum and cross-validated (radionuclides.json `_steel_note`)."""
+    entry = _radionuclide_entry(beam, material)
+    if entry and "archer" in entry:
+        fit = entry["archer"]
+        return fit["alpha_per_mm"], fit["beta_per_mm"], fit["gamma"]
+    return None
+
+
+def _radionuclide_tvl(beam: Beam, material: str):
+    """Return (tvl1_mm, tvle_mm) for a radionuclide + material (broad-beam TVL)."""
+    entry = _radionuclide_entry(beam, material)
+    if entry and "TVL_mm" in entry:
+        v = entry["TVL_mm"]
         return v, v
     return None
+
+
+def radionuclide_review_notes(beam: Beam, material: str, thickness_mm: float) -> list:
+    """A layer deeper than its broad-beam fit's validated range asks for review."""
+    if beam.kind != KIND_RADIONUCLIDE or thickness_mm <= 0:
+        return []
+    entry = _radionuclide_entry(beam, material)
+    threshold = (entry or {}).get("review_below_transmission")
+    params = _radionuclide_archer(beam, material)
+    if threshold is None or params is None:
+        return []
+    transmission = tx.archer_transmission(thickness_mm, *params)
+    if transmission >= threshold:
+        return []
+    return [f"{thickness_mm:g} mm {material} transmits {transmission:.1e} of {beam.nuclide}, "
+            f"below the {threshold:g} its derived broad-beam fit is validated to"]
 
 
 def mu_rho_grid_for(material: str):
@@ -270,7 +302,8 @@ def _effective_mono_beam(beam: Beam, material: str) -> Optional[Beam]:
         return beam
     if beam.kind == KIND_DIAGNOSTIC and not _diagnostic_archer_params(beam, material):
         return Beam(kind=KIND_MONO, mono_energy_MeV=((beam.kvp or 100) / 1000.0) * 0.5)
-    if beam.kind == KIND_RADIONUCLIDE and not _radionuclide_tvl(beam, material):
+    if (beam.kind == KIND_RADIONUCLIDE and not _radionuclide_archer(beam, material)
+            and not _radionuclide_tvl(beam, material)):
         nuc = dl.radionuclides()["radionuclides"].get(beam.nuclide, {})
         return Beam(kind=KIND_MONO, mono_energy_MeV=nuc.get("main_gamma_keV", 364) / 1000.0)
     return None
@@ -306,6 +339,9 @@ def transmission_of_layer(beam: Beam, material: str, thickness_mm: float,
         raise ValueError(f"No megavoltage TVL data for material '{material}' at {beam.mv_energy}.")
 
     if beam.kind == KIND_RADIONUCLIDE:
+        archer = _radionuclide_archer(beam, material)
+        if archer:
+            return tx.archer_transmission(thickness_mm, *archer)
         tvl = _radionuclide_tvl(beam, material)
         if tvl:
             return tx.tvl_transmission(thickness_mm, tvl[0], tvl[1])
@@ -354,8 +390,9 @@ def data_path(beam: Beam, material: str) -> Optional[str]:
     """Which kind of transmission data serves this (beam, material) pair.
 
     PATH_BROAD  the referenced broad-beam dataset covers it (Archer fit for
-                diagnostic beams, TVL for megavoltage and radionuclides). These
-                already include scatter build-up and are what the standards
+                diagnostic beams, TVL for megavoltage and radionuclides, and the
+                derived, cross-validated Archer fits for steel with radionuclides).
+                These already include scatter build-up and are what the standards
                 intend for barrier design.
     PATH_NARROW only the generic mu/rho model applies. Without a build-up factor
                 that model is NARROW-beam: it counts photons removed from the
@@ -381,7 +418,7 @@ def data_path(beam: Beam, material: str) -> Optional[str]:
         # build-up is wrong by orders of magnitude, so it is not offered at all.
         return PATH_BROAD if _megavoltage_tvl(beam, material) else PATH_NONE
     elif beam.kind == KIND_RADIONUCLIDE:
-        if _radionuclide_tvl(beam, material):
+        if _radionuclide_archer(beam, material) or _radionuclide_tvl(beam, material):
             return PATH_BROAD
     elif beam.kind != KIND_MONO:
         return PATH_NONE                       # unknown beam kind: nothing serves it

@@ -66,7 +66,7 @@ ShieldLab uses the **standard analytical formalism** prescribed by the reference
 | Diagnostic X-ray, fluoro, mammo, dental, angio | **Archer** broad-beam `B(x)=[(1+β/α)e^{αγx}−β/α]^{−1/γ}` | NCRP 147 Tables B.1 (primary) & C.1 (secondary) |
 | CT | exam-specific head/body DLP normalization, shielded with the **Archer** broad-beam secondary fit at the scanner kVp | NCRP 147 §5.5 / Table 5.2 / Table C.1; Saudi SFDA NDRLs |
 | LINAC / Co-60 | **TVL** `n=x₁/TVL₁+(x−x₁)/TVLₑ, B=10⁻ⁿ` | IAEA SRS 47 Tables 4, 5, 8, 11 |
-| I-131, Tc-99m, F-18, Lu-177 | broad-beam **TVL/HVL** | Oumano et al. 2025; AAPM TG-108 (PET) |
+| I-131, Tc-99m, F-18, Lu-177 | broad-beam **TVL/HVL** (lead, concrete); **Archer** fits for steel derived from the ANS-6.4.3 point kernel over each ENSDF spectrum, held above TG-108 and cross-checked with IAEA SRS 47 Table 22 | Oumano et al. 2025; AAPM TG-108 (PET); NUREG/CR-5740; IAEA LiveChart; see `docs/DATA_SOURCES.md` |
 | I-131 released-patient dose | RG 8.39 biokinetic integral (Eq. B-5) | NRC RG 8.39 |
 | lead, steel, concrete, water where no broad-beam fit exists | **point kernel** `T=C·B(E,μx)·e^{−μx}`: ANS-6.4.3 Geometric-Progression exposure build-up `B`, μ without coherent scattering, Table 7 shield-tissue factor `C ≥ 1`. One representative energy, so it requires model review. | NUREG/CR-5740 (ANS-6.4.3 reference data, public domain); NIST μ/ρ |
 | any other material | **μ/ρ**, narrow-beam `T=e^{−(μ/ρ)ρx}`; an exact-energy `buildup_tables` entry can supply a correction. Both require model review. | Existing NIST rows; generated mixtures use XrayDB/Elam |

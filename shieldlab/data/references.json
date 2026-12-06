@@ -131,6 +131,19 @@
     "full_text_url": "https://www.osti.gov/servlets/purl/5441669",
     "redistributed": false
   },
+  "IAEA_LIVECHART": {
+    "citation": "IAEA Nuclear Data Section, LiveChart of Nuclides: evaluated ENSDF decay radiation data served by https://www-nds.iaea.org/relnsd/v1/data (photon energies and intensities per decay).",
+    "role": "Photon emission lines of the radionuclides (photon_lines.json, tools/fetch_photon_lines.py) used to derive steel's broad-beam transmission over the whole spectrum.",
+    "provided_by_user": false,
+    "url": "https://www-nds.iaea.org/relnsd/vcharthtml/VChartHTML.html"
+  },
+  "AAPM_SS2007": {
+    "citation": "AAPM 2007 Summer School handouts reproducing AAPM TG-108 Table V (broad-beam 511 keV Archer fits for lead, concrete and iron): G. D. Frey, 'PET Shielding'; J. A. Anderson, 'PET Shielding and Radiation Protection'. American Association of Physicists in Medicine.",
+    "role": "Where TG-108's iron fit (alpha 0.5704 cm-1, beta -0.3063 cm-1, gamma 0.6326) was read: the report itself is hosted by the publisher. Used to bound the derived F-18 steel transmission from below.",
+    "provided_by_user": false,
+    "url": "https://www.aapm.org/meetings/07SS/documents/PETShieldingAAPMSummerSchool2007Rev5.pdf",
+    "url_2": "https://www.aapm.org/meetings/07ss/documents/Anderson__PETProtectionAndShielding_AAPMSummerSchool2007d.pdf"
+  },
   "HARIMA1986": {
     "citation": "Y. Harima, Y. Sakamoto, S. Tanaka, M. Kawai, 'Validity of the geometric-progression formula in approximating gamma-ray buildup factors', Nuclear Science and Engineering 94, 24-35 (1986).",
     "role": "The G-P build-up fitting function implemented in shieldlab/physics/buildup.py (as given in NUREG/CR-5740 Eqs. 2-3).",

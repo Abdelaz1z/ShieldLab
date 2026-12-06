@@ -97,6 +97,11 @@ def buildup_gp() -> Dict[str, Any]:
     return load("buildup_gp")
 
 
+def photon_lines() -> Dict[str, Any]:
+    """Radionuclide photon emission lines (ENSDF via the IAEA LiveChart)."""
+    return load("photon_lines")
+
+
 # --- reference resolution ----------------------------------------------------
 
 def citation(ref_key: str) -> str:
