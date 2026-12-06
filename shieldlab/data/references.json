@@ -120,7 +120,20 @@
   },
   "ANS643": {
     "citation": "ANSI/ANS-6.4.3-1991, 'Gamma-Ray Attenuation Coefficients and Buildup Factors for Engineering Materials', American Nuclear Society, La Grange Park, IL (1991).",
-    "role": "Point-isotropic buildup factors (Geometric-Progression fitting form) for the generic broad-beam model where no measured Archer/TVL fit exists.",
+    "role": "Standard whose reference data (G-P exposure build-up coefficients, attenuation coefficients without coherent scattering, shield-tissue interface factors) are used through their public-domain publication NUREG_CR5740.",
+    "provided_by_user": false
+  },
+  "NUREG_CR5740": {
+    "citation": "D. K. Trubey, 'New Gamma-Ray Buildup Factor Data for Point Kernel Calculations: ANS-6.4.3 Standard Reference Data', NUREG/CR-5740 (ORNL/RSIC-49/R1), Oak Ridge National Laboratory for the US Nuclear Regulatory Commission (August 1991). OSTI ID 5441669.",
+    "role": "Source of buildup_gp.json: Table 5.1 G-P exposure coefficients, Table 3 tabulated exposure build-up factors (validation), Tables 1a/1b attenuation coefficients, Table 7 shield-tissue interface factors. Public domain (US Government report); transcribed by tools/extract_ans643.py.",
+    "provided_by_user": false,
+    "url": "https://www.osti.gov/biblio/5441669",
+    "full_text_url": "https://www.osti.gov/servlets/purl/5441669",
+    "redistributed": false
+  },
+  "HARIMA1986": {
+    "citation": "Y. Harima, Y. Sakamoto, S. Tanaka, M. Kawai, 'Validity of the geometric-progression formula in approximating gamma-ray buildup factors', Nuclear Science and Engineering 94, 24-35 (1986).",
+    "role": "The G-P build-up fitting function implemented in shieldlab/physics/buildup.py (as given in NUREG/CR-5740 Eqs. 2-3).",
     "provided_by_user": false
   },
   "ARCHER1983": {

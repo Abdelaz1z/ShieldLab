@@ -92,6 +92,11 @@ def references() -> Dict[str, Any]:
     return load("references")
 
 
+def buildup_gp() -> Dict[str, Any]:
+    """ANS-6.4.3 G-P exposure build-up coefficients (NUREG/CR-5740)."""
+    return load("buildup_gp")
+
+
 # --- reference resolution ----------------------------------------------------
 
 def citation(ref_key: str) -> str:

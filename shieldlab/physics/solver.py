@@ -62,6 +62,10 @@ def model_review_reasons(source: src.SourceTerm, barrier: ba.Barrier) -> list[st
                                for c in source.components)})
     if uncertain:
         reasons.append("No measured broad-beam model for: " + ", ".join(uncertain))
+    buildup_notes = sorted({note for layer in layers for c in source.components
+                            for note in bm.buildup_notes(c.beam, layer.material,
+                                                         layer.thickness_mm)})
+    reasons.extend("ANS-6.4.3 point kernel: " + note for note in buildup_notes)
     return reasons
 
 

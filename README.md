@@ -68,6 +68,7 @@ ShieldLab uses the **standard analytical formalism** prescribed by the reference
 | LINAC / Co-60 | **TVL** `n=x₁/TVL₁+(x−x₁)/TVLₑ, B=10⁻ⁿ` | IAEA SRS 47 Tables 4, 5, 8, 11 |
 | I-131, Tc-99m, F-18, Lu-177 | broad-beam **TVL/HVL** | Oumano et al. 2025; AAPM TG-108 (PET) |
 | I-131 released-patient dose | RG 8.39 biokinetic integral (Eq. B-5) | NRC RG 8.39 |
+| lead, steel, concrete, water where no broad-beam fit exists | **point kernel** `T=C·B(E,μx)·e^{−μx}`: ANS-6.4.3 Geometric-Progression exposure build-up `B`, μ without coherent scattering, Table 7 shield-tissue factor `C ≥ 1`. One representative energy, so it requires model review. | NUREG/CR-5740 (ANS-6.4.3 reference data, public domain); NIST μ/ρ |
 | any other material | **μ/ρ**, narrow-beam `T=e^{−(μ/ρ)ρx}`; an exact-energy `buildup_tables` entry can supply a correction. Both require model review. | Existing NIST rows; generated mixtures use XrayDB/Elam |
 
 Dose limits: **Saudi NRRC-R-01** (occupational 20 mSv/y, public 1 mSv/y) and **IAEA GSR Part 3**. Full bibliography is in the app's **References** tab and in [`shieldlab/data/references.json`](shieldlab/data/references.json).
@@ -102,7 +103,9 @@ The whole model is data-driven. To change a number, edit the JSON in [`shieldlab
 
 To add a **new material**: supply its density and a `mu_rho` grid in `materials.json`, with an energy grid and validity cap. `python tools/build_mu_rho.py --verify` compares selected Elam-generated points against existing NIST rows; it does not validate off-grid energies, other mixtures or a real construction product. Record absorption discontinuities in `absorption_edges_MeV`; interpolation across an unrepresented edge is unavailable. To add a **modality**: add an entry to `ui/modality_config.py`.
 
-An optional `buildup_tables` list contains records with `energy_MeV`, `quantity` (currently `air_kerma`), `geometry`, `ref`, `mux` and `B`. Each grid must start at `(0, 1)`, have matching lengths, strictly increasing finite depths and finite factors at least one. Only an exact-energy match is used, without extrapolation. These corrections remain unvalidated (`PATH_BUILDUP`), not measured broad-beam fits; legacy unqualified arrays are rejected. No build-up coefficients ship with the app.
+An optional `buildup_tables` list contains records with `energy_MeV`, `quantity` (currently `air_kerma`), `geometry`, `ref`, `mux` and `B`. Each grid must start at `(0, 1)`, have matching lengths, strictly increasing finite depths and finite factors at least one. Only an exact-energy match is used, without extrapolation. These corrections remain unvalidated (`PATH_BUILDUP`), not measured broad-beam fits; legacy unqualified arrays are rejected.
+
+**Build-up factors that ship with the app.** `shieldlab/data/buildup_gp.json` holds the ANS-6.4.3 G-P exposure build-up coefficients for water, concrete, iron and lead, transcribed from the public-domain report NUREG/CR-5740 (OSTI 5441669) by `tools/extract_ans643.py`. `tests/test_gp_buildup.py` reproduces the report's own tabulated build-up factors (Table 3) at every listed energy and depth within its stated fit error, plus values read from the scanned pages. A material uses them through `buildup_medium` in `materials.json` (steel → iron). See [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for how they are applied.
 
 **The reference standards are not in this repository.** NCRP 147, IAEA SRS 47 and the rest are copyrighted publications; `references.json` names each publisher so you can obtain your own copy. Nothing is read from them at runtime — every number lives in the JSON datasets.
 

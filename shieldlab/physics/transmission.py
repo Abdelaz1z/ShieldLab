@@ -20,7 +20,8 @@ Three models are provided, matching the three kinds of data we have:
 
   3. mu + buildup  -- generic mono-energetic photons through ANY material, using
                       NIST mass attenuation coefficients (mu/rho) with a buildup
-                      factor B_up:  T = B_up * exp(-(mu/rho)*rho*x).
+                      factor B_up:  T = B_up * exp(-(mu/rho)*rho*x). The ANS-6.4.3
+                      G-P build-up factors live in buildup.py.
 
 The functions are deliberately small and pure (no I/O) so they are easy to test
 and to read. The data they consume comes from shieldlab.data via data_loader.
@@ -182,10 +183,11 @@ def mu_buildup_transmission(x_mm: float, mu_rho_cm2_g: float, density_kg_m3: flo
     WITH buildup=1.0 THIS IS NARROW-BEAM. It counts photons removed from the beam
     but not those scattered back into it, so it under-predicts the dose behind a
     thick barrier -- by roughly an order of magnitude at the optical depths a real
-    barrier reaches. No material in materials.json currently ships a build-up table,
-    so every call here is narrow-beam; `beams.data_path` reports those materials as
-    PATH_NARROW and the UI labels them. An exact-energy `buildup_tables` entry
-    supplies a correction, still requiring independent model review.
+    barrier reaches. Lead, steel, concrete and water use the ANS-6.4.3 point kernel
+    instead (`buildup.layer_transmission`, reported as PATH_BUILDUP); the other
+    materials have no ANS-6.4.3 medium and stay narrow-beam (PATH_NARROW), which the
+    UI labels. An exact-energy `buildup_tables` entry supplies a correction, still
+    requiring independent model review.
     """
     if not math.isfinite(buildup) or buildup < 1:
         raise ValueError("Build-up factor must be finite and at least one.")

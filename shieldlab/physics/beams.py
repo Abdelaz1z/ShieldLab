@@ -19,6 +19,7 @@ import math
 from typing import Optional
 
 from .. import data_loader as dl
+from . import buildup as bu
 from . import transmission as tx
 
 
@@ -205,18 +206,74 @@ def _buildup_table(material: str, energy_MeV: float):
     return None
 
 
+def _edges(material: str) -> list:
+    return (dl.materials()["materials"].get(material) or {}).get("absorption_edges_MeV", [])
+
+
+def _gp_available(material: str, energy_MeV: float) -> bool:
+    """True if ANS-6.4.3 G-P build-up serves this material at this energy."""
+    medium = bu.medium_for(material)
+    if medium is None or not math.isfinite(energy_MeV) or energy_MeV <= 0:
+        return False
+    grid = bu.media()[medium]["gp_exposure"]["energy_MeV"]
+    if grid[0] < energy_MeV < grid[-1]:
+        i = next(k for k in range(len(grid) - 1) if grid[k] <= energy_MeV <= grid[k + 1])
+        if any(grid[i] < edge < grid[i + 1] for edge in _edges(material)):
+            return False                 # no interpolation across an absorption edge
+    return True
+
+
 def has_buildup_data(material: str, energy_MeV: float) -> bool:
-    return _buildup_table(material, energy_MeV) is not None
+    """A documented build-up correction exists: ANS-6.4.3 G-P data or a legacy table."""
+    return _gp_available(material, energy_MeV) or _buildup_table(material, energy_MeV) is not None
 
 
-def _mono_buildup(beam: Beam, material: str, thickness_mm: float) -> float:
-    """Dose build-up factor for this barrier, or 1.0 (narrow beam) if untabulated."""
+def gp_layer(beam: Beam, material: str, thickness_mm: float):
+    """(transmission, BuildupFactor) from the ANS-6.4.3 point kernel, or None.
+
+    Applies to the mono-energetic model only: beams with a measured broad-beam
+    dataset for this material never reach it (see `transmission_of_layer`).
+    """
+    mono = _effective_mono_beam(beam, material)
+    if mono is None:
+        return None
+    energy = _fallback_energy(mono)
+    if not _gp_available(material, energy):
+        return None
+    params = _mono_params(mono, material)
+    if params is None:
+        return None
+    return bu.layer_transmission(bu.medium_for(material), energy, params[0], params[1],
+                                 thickness_mm, _edges(material))
+
+
+def buildup_notes(beam: Beam, material: str, thickness_mm: float) -> list:
+    """Review notes for a G-P build-up result: depth beyond 40 mfp, energy outside data."""
+    result = gp_layer(beam, material, thickness_mm) if thickness_mm > 0 else None
+    return result[1].flags if result else []
+
+
+def _legacy_buildup(beam: Beam, material: str, thickness_mm: float):
+    """Factor from an exact-energy `buildup_tables` record, or None."""
     table = _buildup_table(material, _fallback_energy(beam))
     if table is None:
-        return 1.0
+        return None
     mu_rho_cm2_g, density_kg_m3 = _mono_params(beam, material)
     mu_x = mu_rho_cm2_g * (density_kg_m3 / 1000.0) * (thickness_mm / 10.0)
     return tx.interp_buildup(mu_x, table["mux"], table["B"])
+
+
+def _effective_mono_beam(beam: Beam, material: str) -> Optional[Beam]:
+    """The mono-energetic beam that serves (beam, material), or None if a broad-beam
+    dataset serves it (or nothing does). Mirrors the fall-backs in transmission_of_layer."""
+    if beam.kind == KIND_MONO:
+        return beam
+    if beam.kind == KIND_DIAGNOSTIC and not _diagnostic_archer_params(beam, material):
+        return Beam(kind=KIND_MONO, mono_energy_MeV=((beam.kvp or 100) / 1000.0) * 0.5)
+    if beam.kind == KIND_RADIONUCLIDE and not _radionuclide_tvl(beam, material):
+        nuc = dl.radionuclides()["radionuclides"].get(beam.nuclide, {})
+        return Beam(kind=KIND_MONO, mono_energy_MeV=nuc.get("main_gamma_keV", 364) / 1000.0)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -261,11 +318,23 @@ def transmission_of_layer(beam: Beam, material: str, thickness_mm: float,
     if beam.kind == KIND_MONO:
         mp = _mono_params(beam, material)
         if mp:
-            # An explicit buildup argument wins; otherwise use the material's own
-            # table when it has one, and fall back to 1.0 (narrow beam) when it
-            # does not. data_path() reports which of those two applied.
-            factor = buildup if buildup is not None else _mono_buildup(beam, material, thickness_mm)
-            return tx.mu_buildup_transmission(thickness_mm, mp[0], mp[1], factor)
+            # An explicit buildup argument wins. Otherwise the ANS-6.4.3 point kernel
+            # (G-P build-up, mu without coherent scattering) and any exact-energy
+            # legacy table both apply, and the larger transmission is kept; with
+            # neither the model is narrow-beam (factor 1.0). data_path() reports
+            # which of these applied.
+            if buildup is not None:
+                return tx.mu_buildup_transmission(thickness_mm, mp[0], mp[1], buildup)
+            candidates = []
+            gp = gp_layer(beam, material, thickness_mm)
+            if gp is not None:
+                candidates.append(gp[0])
+            legacy = _legacy_buildup(beam, material, thickness_mm)
+            if legacy is not None:
+                candidates.append(tx.mu_buildup_transmission(thickness_mm, mp[0], mp[1], legacy))
+            if candidates:
+                return max(candidates)
+            return tx.mu_buildup_transmission(thickness_mm, mp[0], mp[1], 1.0)
         raise ValueError(f"No mu/rho data for material '{material}'. Add a mu_rho grid in materials.json.")
 
     raise ValueError(f"Unknown beam kind '{beam.kind}'.")
@@ -277,7 +346,7 @@ def transmission_of_layer(beam: Beam, material: str, thickness_mm: float,
 
 PATH_BROAD = "broad"      # a measured broad-beam dataset (Archer fit or TVL) exists
 PATH_NARROW = "narrow"    # only the generic mu/rho model applies -- see the caveat below
-PATH_BUILDUP = "buildup"  # documented correction; still not a measured broad-beam fit
+PATH_BUILDUP = "buildup"  # point kernel with documented build-up; one representative energy
 PATH_NONE = None          # no data at all; this material cannot be evaluated
 
 
@@ -293,7 +362,12 @@ def data_path(beam: Beam, material: str) -> Optional[str]:
                 beam but not those scattered back into it, so it UNDER-predicts
                 the dose behind a thick barrier. Callers must label it.
     PATH_NONE   no dataset reaches this pair; evaluating it would raise.
-    PATH_BUILDUP a documented generic correction, still requiring model review.
+    PATH_BUILDUP the point-kernel model: mu/rho without coherent scattering times
+                the ANS-6.4.3 G-P exposure build-up factor (NUREG/CR-5740), or an
+                exact-energy legacy table. Broad-beam in form, but it represents
+                the beam by ONE energy (kVp/2 or the principal gamma line), which
+                is not an established bound for a polyenergetic spectrum, so it
+                still requires model review.
 
     This is the single source of truth for "can we shield X with Y, and how well
     do we know it" -- `transmission_of_layer`, the UI material lists and the
@@ -315,7 +389,7 @@ def data_path(beam: Beam, material: str) -> Optional[str]:
     # diagnostic, radionuclide and mono beams all fall back to the generic grid
     if not _mono_params(beam, material):
         return PATH_NONE
-    # A correction table is not equivalent to a measured broad-beam fit.
+    # A point kernel at one energy is not equivalent to a measured broad-beam fit.
     return PATH_BUILDUP if has_buildup_data(material, _fallback_energy(beam)) else PATH_NARROW
 
 
@@ -358,6 +432,17 @@ def available_materials_for(beams) -> list:
     return [
         m for m in all_materials
         if all(data_path(b, m) is not PATH_NONE for b in beams)
+    ]
+
+
+def point_kernel_materials_for(beams) -> list:
+    """Usable materials served by the point-kernel (G-P build-up) model for any of
+    `beams` and by the narrow-beam model for none of them."""
+    beams = list(beams)
+    return [
+        m for m in available_materials_for(beams)
+        if any(data_path(b, m) == PATH_BUILDUP for b in beams)
+        and not any(data_path(b, m) == PATH_NARROW for b in beams)
     ]
 
 

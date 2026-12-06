@@ -118,21 +118,33 @@ def test_ct_outside_transmission_table_range_is_rejected(kvp):
 @pytest.mark.parametrize("material,thickness", [("concrete", 150.0), ("concrete", 200.0),
                                                 ("lead", 2.0), ("lead", 3.0)])
 def test_ct_reports_more_dose_than_the_old_narrow_beam_model(material, thickness):
-    """The re-route must move the answer toward MORE transmitted dose, never less."""
-    narrow = bm.Beam(kind=bm.KIND_MONO, mono_energy_MeV=0.07)
+    """The re-route must move the answer toward MORE transmitted dose, never less.
+
+    The old CT model was the mono-energetic 70 keV model WITHOUT build-up. That
+    model now carries ANS-6.4.3 build-up, so the comparison uses the narrow-beam
+    formula itself (build-up factor 1) to keep testing what the re-route replaced.
+    """
+    mono = bm.Beam(kind=bm.KIND_MONO, mono_energy_MeV=0.07)
+    narrow = tx.mu_buildup_transmission(thickness, *bm._mono_params(mono, material), 1.0)
     ct = src.ct_source([src.CTExamWorkload("head", 1200.0, 30.0)], 2.0).components[0].beam
-    assert (bm.transmission_of_layer(ct, material, thickness)
-            > bm.transmission_of_layer(narrow, material, thickness))
+    assert bm.transmission_of_layer(ct, material, thickness) > narrow
 
 
 # --- F-02: the build-up hook is real ----------------------------------------
 
 def test_narrow_beam_model_is_declared_not_silently_applied():
-    """No material ships build-up data yet, so each must report itself narrow-beam."""
+    """Materials without ANS-6.4.3 data must still report themselves narrow-beam.
+
+    Water now has the standard's G-P exposure build-up factors (NUREG/CR-5740), so
+    it reports the point-kernel path instead; the composites have no ANS-6.4.3
+    medium and stay narrow-beam.
+    """
     beam = bm.Beam(kind=bm.KIND_MONO, mono_energy_MeV=0.2)
-    for material in ("barite_concrete", "brick", "lead_glass", "water"):
+    for material in ("barite_concrete", "brick", "lead_glass"):
         assert not bm.has_buildup_data(material, 0.2)
         assert bm.data_path(beam, material) == bm.PATH_NARROW
+    assert bm.has_buildup_data("water", 0.2)
+    assert bm.data_path(beam, "water") == bm.PATH_BUILDUP
 
 
 def test_buildup_interpolation_rejects_extrapolation():
