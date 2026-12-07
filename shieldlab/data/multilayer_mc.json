@@ -1,0 +1,764 @@
+{
+ "_provenance": {
+  "generator": "tools/mc_mixed_barriers.py",
+  "engine": "shieldlab/physics/slab_mc.py",
+  "cross_sections": "shieldlab/data/transport_tables.npz (room tier tables, <= 794.5 keV)",
+  "reference": "ANS-6.4.3 G-P exposure build-up, shieldlab/data/buildup_gp.json (NUREG/CR-5740)",
+  "seed": 20261207,
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "validation_histories": 64000
+ },
+ "validation": [
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 100,
+   "mfp": 1,
+   "mc": 2.91203,
+   "mc_se": 0.01267,
+   "gp": 2.766,
+   "ratio": 1.0528
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 100,
+   "mfp": 2,
+   "mc": 4.99585,
+   "mc_se": 0.03044,
+   "gp": 4.65487,
+   "ratio": 1.0733
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 100,
+   "mfp": 4,
+   "mc": 9.67644,
+   "mc_se": 0.08417,
+   "gp": 8.84199,
+   "ratio": 1.0944
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 100,
+   "mfp": 7,
+   "mc": 17.59969,
+   "mc_se": 0.27085,
+   "gp": 16.29231,
+   "ratio": 1.0802
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 100,
+   "mfp": 10,
+   "mc": 27.46196,
+   "mc_se": 0.92179,
+   "gp": 25.38054,
+   "ratio": 1.082
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 200,
+   "mfp": 1,
+   "mc": 2.76887,
+   "mc_se": 0.01296,
+   "gp": 2.716,
+   "ratio": 1.0195
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 200,
+   "mfp": 2,
+   "mc": 5.28595,
+   "mc_se": 0.03233,
+   "gp": 5.05374,
+   "ratio": 1.0459
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 200,
+   "mfp": 4,
+   "mc": 12.45359,
+   "mc_se": 0.08349,
+   "gp": 11.58504,
+   "ratio": 1.075
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 200,
+   "mfp": 7,
+   "mc": 29.38554,
+   "mc_se": 0.41174,
+   "gp": 26.71593,
+   "ratio": 1.0999
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 200,
+   "mfp": 10,
+   "mc": 55.72984,
+   "mc_se": 2.09951,
+   "gp": 49.56939,
+   "ratio": 1.1243
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 300,
+   "mfp": 1,
+   "mc": 2.55207,
+   "mc_se": 0.0092,
+   "gp": 2.522,
+   "ratio": 1.0119
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 300,
+   "mfp": 2,
+   "mc": 4.79763,
+   "mc_se": 0.0254,
+   "gp": 4.66747,
+   "ratio": 1.0279
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 300,
+   "mfp": 4,
+   "mc": 11.37278,
+   "mc_se": 0.07886,
+   "gp": 10.84462,
+   "ratio": 1.0487
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 300,
+   "mfp": 7,
+   "mc": 26.82946,
+   "mc_se": 0.31312,
+   "gp": 25.57696,
+   "ratio": 1.049
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 300,
+   "mfp": 10,
+   "mc": 50.94392,
+   "mc_se": 0.99633,
+   "gp": 48.20124,
+   "ratio": 1.0569
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 500,
+   "mfp": 1,
+   "mc": 2.27755,
+   "mc_se": 0.00636,
+   "gp": 2.271,
+   "ratio": 1.0029
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 500,
+   "mfp": 2,
+   "mc": 4.12461,
+   "mc_se": 0.0211,
+   "gp": 4.03146,
+   "ratio": 1.0231
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 500,
+   "mfp": 4,
+   "mc": 9.28032,
+   "mc_se": 0.06323,
+   "gp": 8.95996,
+   "ratio": 1.0358
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 500,
+   "mfp": 7,
+   "mc": 21.28832,
+   "mc_se": 0.26374,
+   "gp": 20.17346,
+   "ratio": 1.0553
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 500,
+   "mfp": 10,
+   "mc": 39.37049,
+   "mc_se": 1.1271,
+   "gp": 36.459,
+   "ratio": 1.0799
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 600,
+   "mfp": 1,
+   "mc": 2.20523,
+   "mc_se": 0.00688,
+   "gp": 2.192,
+   "ratio": 1.006
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 600,
+   "mfp": 2,
+   "mc": 3.83283,
+   "mc_se": 0.01684,
+   "gp": 3.81148,
+   "ratio": 1.0056
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 600,
+   "mfp": 4,
+   "mc": 8.52133,
+   "mc_se": 0.05179,
+   "gp": 8.244,
+   "ratio": 1.0336
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 600,
+   "mfp": 7,
+   "mc": 18.70452,
+   "mc_se": 0.20208,
+   "gp": 18.0228,
+   "ratio": 1.0378
+  },
+  {
+   "material": "concrete",
+   "gp_medium": "concrete",
+   "energy_keV": 600,
+   "mfp": 10,
+   "mc": 33.25123,
+   "mc_se": 0.81596,
+   "gp": 31.79412,
+   "ratio": 1.0458
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 100,
+   "mfp": 1,
+   "mc": 1.37073,
+   "mc_se": 0.0042,
+   "gp": 1.389,
+   "ratio": 0.9868
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 100,
+   "mfp": 2,
+   "mc": 1.56462,
+   "mc_se": 0.00431,
+   "gp": 1.62824,
+   "ratio": 0.9609
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 100,
+   "mfp": 4,
+   "mc": 1.86282,
+   "mc_se": 0.01214,
+   "gp": 1.95425,
+   "ratio": 0.9532
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 100,
+   "mfp": 7,
+   "mc": 2.2134,
+   "mc_se": 0.05075,
+   "gp": 2.29715,
+   "ratio": 0.9635
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 100,
+   "mfp": 10,
+   "mc": 2.34087,
+   "mc_se": 0.08808,
+   "gp": 2.57668,
+   "ratio": 0.9085
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 200,
+   "mfp": 1,
+   "mc": 1.8666,
+   "mc_se": 0.00747,
+   "gp": 1.839,
+   "ratio": 1.015
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 200,
+   "mfp": 2,
+   "mc": 2.60845,
+   "mc_se": 0.01328,
+   "gp": 2.62138,
+   "ratio": 0.9951
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 200,
+   "mfp": 4,
+   "mc": 4.05217,
+   "mc_se": 0.02505,
+   "gp": 4.13371,
+   "ratio": 0.9803
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 200,
+   "mfp": 7,
+   "mc": 6.31817,
+   "mc_se": 0.07044,
+   "gp": 6.40556,
+   "ratio": 0.9864
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 200,
+   "mfp": 10,
+   "mc": 8.83006,
+   "mc_se": 0.25789,
+   "gp": 8.78297,
+   "ratio": 1.0054
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 300,
+   "mfp": 1,
+   "mc": 1.99705,
+   "mc_se": 0.0065,
+   "gp": 1.973,
+   "ratio": 1.0122
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 300,
+   "mfp": 2,
+   "mc": 3.0366,
+   "mc_se": 0.01449,
+   "gp": 3.03168,
+   "ratio": 1.0016
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 300,
+   "mfp": 4,
+   "mc": 5.45569,
+   "mc_se": 0.03501,
+   "gp": 5.39165,
+   "ratio": 1.0119
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 300,
+   "mfp": 7,
+   "mc": 9.79801,
+   "mc_se": 0.1606,
+   "gp": 9.5573,
+   "ratio": 1.0252
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 300,
+   "mfp": 10,
+   "mc": 15.16813,
+   "mc_se": 0.79609,
+   "gp": 14.51982,
+   "ratio": 1.0447
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 500,
+   "mfp": 1,
+   "mc": 1.98959,
+   "mc_se": 0.00564,
+   "gp": 1.967,
+   "ratio": 1.0115
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 500,
+   "mfp": 2,
+   "mc": 3.13681,
+   "mc_se": 0.01135,
+   "gp": 3.13402,
+   "ratio": 1.0009
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 500,
+   "mfp": 4,
+   "mc": 6.05456,
+   "mc_se": 0.04307,
+   "gp": 6.00359,
+   "ratio": 1.0085
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 500,
+   "mfp": 7,
+   "mc": 11.77958,
+   "mc_se": 0.15228,
+   "gp": 11.66334,
+   "ratio": 1.01
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 500,
+   "mfp": 10,
+   "mc": 19.87462,
+   "mc_se": 0.81945,
+   "gp": 19.01822,
+   "ratio": 1.045
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 600,
+   "mfp": 1,
+   "mc": 1.95744,
+   "mc_se": 0.00557,
+   "gp": 1.947,
+   "ratio": 1.0054
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 600,
+   "mfp": 2,
+   "mc": 3.09955,
+   "mc_se": 0.01166,
+   "gp": 3.09552,
+   "ratio": 1.0013
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 600,
+   "mfp": 4,
+   "mc": 5.97594,
+   "mc_se": 0.0364,
+   "gp": 5.93514,
+   "ratio": 1.0069
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 600,
+   "mfp": 7,
+   "mc": 11.583,
+   "mc_se": 0.11315,
+   "gp": 11.57446,
+   "ratio": 1.0007
+  },
+  {
+   "material": "steel",
+   "gp_medium": "iron",
+   "energy_keV": 600,
+   "mfp": 10,
+   "mc": 19.48981,
+   "mc_se": 0.45988,
+   "gp": 18.93823,
+   "ratio": 1.0291
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 100,
+   "mfp": 1,
+   "mc": 2.17207,
+   "mc_se": 0.00834,
+   "gp": 1.93,
+   "ratio": 1.1254
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 100,
+   "mfp": 2,
+   "mc": 3.52557,
+   "mc_se": 0.01732,
+   "gp": 3.384,
+   "ratio": 1.0418
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 100,
+   "mfp": 4,
+   "mc": 8.99782,
+   "mc_se": 0.05255,
+   "gp": 9.9516,
+   "ratio": 0.9042
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 100,
+   "mfp": 7,
+   "mc": 43.57273,
+   "mc_se": 0.36348,
+   "gp": 52.24154,
+   "ratio": 0.8341
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 100,
+   "mfp": 10,
+   "mc": 247.23298,
+   "mc_se": 3.03134,
+   "gp": 296.42506,
+   "ratio": 0.834
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 200,
+   "mfp": 1,
+   "mc": 1.19708,
+   "mc_se": 0.00211,
+   "gp": 1.201,
+   "ratio": 0.9967
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 200,
+   "mfp": 2,
+   "mc": 1.22812,
+   "mc_se": 0.00222,
+   "gp": 1.24345,
+   "ratio": 0.9877
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 200,
+   "mfp": 4,
+   "mc": 1.25333,
+   "mc_se": 0.00475,
+   "gp": 1.27841,
+   "ratio": 0.9804
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 200,
+   "mfp": 7,
+   "mc": 1.33921,
+   "mc_se": 0.0502,
+   "gp": 1.31209,
+   "ratio": 1.0207
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 200,
+   "mfp": 10,
+   "mc": 1.2149,
+   "mc_se": 0.03332,
+   "gp": 1.34144,
+   "ratio": 0.9057
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 300,
+   "mfp": 1,
+   "mc": 1.13725,
+   "mc_se": 0.00115,
+   "gp": 1.148,
+   "ratio": 0.9906
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 300,
+   "mfp": 2,
+   "mc": 1.19873,
+   "mc_se": 0.00151,
+   "gp": 1.2198,
+   "ratio": 0.9827
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 300,
+   "mfp": 4,
+   "mc": 1.27286,
+   "mc_se": 0.00298,
+   "gp": 1.30224,
+   "ratio": 0.9774
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 300,
+   "mfp": 7,
+   "mc": 1.34014,
+   "mc_se": 0.01089,
+   "gp": 1.37845,
+   "ratio": 0.9722
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 300,
+   "mfp": 10,
+   "mc": 1.44772,
+   "mc_se": 0.05445,
+   "gp": 1.43744,
+   "ratio": 1.0072
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 500,
+   "mfp": 1,
+   "mc": 1.22131,
+   "mc_se": 0.00177,
+   "gp": 1.233,
+   "ratio": 0.9905
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 500,
+   "mfp": 2,
+   "mc": 1.36224,
+   "mc_se": 0.00297,
+   "gp": 1.39224,
+   "ratio": 0.9785
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 500,
+   "mfp": 4,
+   "mc": 1.58238,
+   "mc_se": 0.00611,
+   "gp": 1.62424,
+   "ratio": 0.9742
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 500,
+   "mfp": 7,
+   "mc": 1.80215,
+   "mc_se": 0.01951,
+   "gp": 1.87806,
+   "ratio": 0.9596
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 500,
+   "mfp": 10,
+   "mc": 2.01892,
+   "mc_se": 0.0633,
+   "gp": 2.08471,
+   "ratio": 0.9684
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 600,
+   "mfp": 1,
+   "mc": 1.26563,
+   "mc_se": 0.00171,
+   "gp": 1.269,
+   "ratio": 0.9973
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 600,
+   "mfp": 2,
+   "mc": 1.44821,
+   "mc_se": 0.00288,
+   "gp": 1.46492,
+   "ratio": 0.9886
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 600,
+   "mfp": 4,
+   "mc": 1.72999,
+   "mc_se": 0.00688,
+   "gp": 1.76348,
+   "ratio": 0.981
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 600,
+   "mfp": 7,
+   "mc": 2.07122,
+   "mc_se": 0.02657,
+   "gp": 2.10131,
+   "ratio": 0.9857
+  },
+  {
+   "material": "lead",
+   "gp_medium": "lead",
+   "energy_keV": 600,
+   "mfp": 10,
+   "mc": 2.15278,
+   "mc_se": 0.0987,
+   "gp": 2.37872,
+   "ratio": 0.905
+  }
+ ]
+}

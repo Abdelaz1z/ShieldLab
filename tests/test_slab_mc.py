@@ -48,9 +48,28 @@ def test_table_range_is_the_partial_cross_section_range():
 
 
 def test_narrow_beam_is_exact_attenuation():
-    t = mc.tm.load_tables({"lead": 11.35})
+    t = mc._tables({"lead": 11.35}, False)
     mu = mc._mu(t, 0, np.array([140.5]), True)[0]
     assert mc.narrow_beam([("lead", 2.0)], [140.5], [1.0]) == pytest.approx(math.exp(-mu * 0.2), rel=1e-12)
+
+
+def test_lead_attenuation_matches_nist_and_keeps_its_k_edge_sharp():
+    """The shared tables put grid points at 87.0 and 88.4 keV; plain log-log interpolation would
+    smear the Pb K edge over that interval and over-attenuate the Kb lines (87.2-87.6 keV)."""
+    from shieldlab import data_loader as dl
+
+    lib = dl.materials()
+    nist = dict(zip(lib["energy_grid_MeV"], lib["materials"]["lead"]["mu_rho"]))   # Hubbell & Seltzer
+    t = mc._tables({"lead": 1.0}, False)
+
+    def mu(e_kev):
+        return float(mc._mu(t, 0, np.array([e_kev]), True)[0])
+
+    for e_mev in (0.08, 0.1, 0.15, 0.2, 0.3, 0.5):
+        assert mu(1000 * e_mev) == pytest.approx(nist[e_mev], rel=0.02)
+    below, above = mu(87.9), mu(88.1)
+    assert below < mu(80.0)
+    assert above / below > 3.5
 
 
 def test_barite_fluorescence_is_refused_not_ignored():
@@ -87,16 +106,30 @@ def test_point_source_build_up_matches_ans_643(material, energy, depth, tol):
 
 
 # ------------------------------------------------------------------ committed run
+def _part(name):
+    data = _results()
+    if name not in data:
+        pytest.skip(f"{name} not in multilayer_mc.json yet")
+    return data[name]
+
+
 def test_committed_benchmark_agrees_with_ans_643():
-    rows = _results()["validation"]
+    """Within 15 % everywhere except lead at 0.1 MeV (20 %): just above the K edge lead's
+    build-up is mostly Pb K x-rays, whose depth growth goes as exp[(mu0 - mu_K) r], so at 10 mfp
+    a 2 % difference in mu(K line)/mu(0.1 MeV) between cross-section libraries moves B by ~15 %.
+    Up to 4 mfp, everything but that case is within 10 %."""
+    rows = _part("validation")
     assert {r["material"] for r in rows} == {"concrete", "steel", "lead"}
     assert len(rows) >= 60
     for r in rows:
-        assert abs(r["ratio"] - 1.0) <= 0.15, r
+        k_edge_case = r["material"] == "lead" and r["energy_keV"] == 100
+        assert abs(r["ratio"] - 1.0) <= (0.20 if k_edge_case else 0.15), r
+        if r["mfp"] <= 4 and not k_edge_case:
+            assert abs(r["ratio"] - 1.0) <= 0.10, r
 
 
 def test_committed_study_envelope_covers_every_x_ray_case():
-    rows = [r for r in _results()["study"] if r["kind"] == "xray"]
+    rows = [r for r in _part("study") if r["kind"] == "xray"]
     assert len(rows) >= 200
     for r in rows:
         assert r["envelope"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
@@ -104,17 +137,17 @@ def test_committed_study_envelope_covers_every_x_ray_case():
 
 def test_committed_study_product_understates_x_rays():
     """Why the envelope exists: the product of single-layer curves is below transport for x rays."""
-    rows = [r for r in _results()["study"] if r["kind"] == "xray"]
+    rows = [r for r in _part("study") if r["kind"] == "xray"]
     assert min(r["product_over_mc"] for r in rows) < 0.8
 
 
 def test_committed_study_product_covers_every_gamma_case():
-    rows = [r for r in _results()["study"] if r["kind"] == "gamma"]
+    rows = [r for r in _part("study") if r["kind"] == "gamma"]
     assert len(rows) >= 100
     for r in rows:
         assert r["product"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
 
 
 def test_committed_study_statistics_are_tight():
-    for r in _results()["study"]:
+    for r in _part("study"):
         assert r["mc_rel_se"] < 0.05, r

@@ -104,19 +104,58 @@ def _fluorescence_arrays(materials: Sequence[str], fluorescence: bool):
     return edge, yld, fe, fcdf
 
 
+N_EDGES = 6
+
+
+def _edge_array(materials: Sequence[str]) -> np.ndarray:
+    """Absorption edges (keV) inside the table range, per material, from materials.json; 0 = none."""
+    from shieldlab import data_loader as dl
+
+    library = dl.materials()["materials"]
+    out = np.zeros((len(materials), N_EDGES))
+    for m, name in enumerate(materials):
+        edges = [1000.0 * e for e in (library.get(name) or {}).get("absorption_edges_MeV", [])
+                 if tm.E_MIN < 1000.0 * e < E_MAX_KEV]
+        out[m, :len(edges)] = sorted(edges)[:N_EDGES]
+    return out
+
+
+_TABLE_CACHE: dict = {}
+
+
 def _tables(densities: dict, fluorescence: bool) -> dict:
-    t = tm.load_tables(densities)
-    t["fl"] = _fluorescence_arrays(list(densities), fluorescence)
-    return t
+    key = (tuple(densities.items()), fluorescence)
+    if key not in _TABLE_CACHE:
+        t = tm.load_tables(densities)
+        t["fl"] = _fluorescence_arrays(list(densities), fluorescence)
+        t["edges"] = _edge_array(list(densities))
+        _TABLE_CACHE[key] = t
+    return _TABLE_CACHE[key]
 
 
 # ------------------------------------------------------------------ numba kernels
 @tm._njit()
-def _parts(l_inc, l_coh, l_pe, m, e, coherent):
+def _log_pe(l_pe, edges, m, i, f, e):
+    """ln mu_pe, log-log in the table, but never interpolated across an absorption edge: inside a
+    grid interval that holds an edge, extrapolate from the two points on the photon's side."""
+    lo = math.exp(tm.LOG_E_MIN + i * (tm.LOG_E_MAX - tm.LOG_E_MIN) / (tm.N_E - 1))
+    hi = math.exp(tm.LOG_E_MIN + (i + 1) * (tm.LOG_E_MAX - tm.LOG_E_MIN) / (tm.N_E - 1))
+    for k in range(edges.shape[1]):
+        edge = edges[m, k]
+        if lo < edge <= hi:
+            if e < edge and i >= 1:
+                return l_pe[m, i] + f * (l_pe[m, i] - l_pe[m, i - 1])
+            if e >= edge and i + 2 < tm.N_E:
+                return l_pe[m, i + 1] + (f - 1.0) * (l_pe[m, i + 2] - l_pe[m, i + 1])
+    return l_pe[m, i] + f * (l_pe[m, i + 1] - l_pe[m, i])
+
+
+@tm._njit()
+def _parts(l_inc, l_coh, l_pe, edges, m, e, coherent):
     i, f = tm._eidx(e)
     s_inc = tm._lerp(l_inc, m, i, f)
     s_coh = tm._lerp(l_coh, m, i, f) if coherent else 0.0
-    s_pe = tm._lerp(l_pe, m, i, f)
+    s_pe = math.exp(_log_pe(l_pe, edges, m, i, f, e))
     return s_inc, s_coh, s_pe, i, f
 
 
@@ -147,7 +186,7 @@ def _seed(seed, bt):
 
 
 @tm._njit(parallel=True)
-def _slab(seg_lo, seg_hi, seg_mat, seg_imp, l_inc, l_coh, l_pe, l_kf, cdf_inc, cdf_coh,
+def _slab(seg_lo, seg_hi, seg_mat, seg_imp, l_inc, l_coh, l_pe, edges, l_kf, cdf_inc, cdf_coh,
           fl_edge, fl_yield, fl_e, fl_cdf, src_e, src_cdf, src_w, n_batches, per_batch, seed, coherent):
     """Collided air kerma behind the slabs per source photon (already divided by the incident kerma
     through src_w), per batch; and the count of stack overflows (must be zero)."""
@@ -178,7 +217,7 @@ def _slab(seg_lo, seg_hi, seg_mat, seg_imp, l_inc, l_coh, l_pe, l_kf, cdf_inc, c
                     # fly to the next collision, splitting/rouletting at importance planes
                     while True:
                         m = seg_mat[seg]
-                        s_inc, s_coh, s_pe, i, f = _parts(l_inc, l_coh, l_pe, m, e, coherent)
+                        s_inc, s_coh, s_pe, i, f = _parts(l_inc, l_coh, l_pe, edges, m, e, coherent)
                         st = s_inc + s_coh + s_pe
                         if mu > 0.0:
                             d = (seg_hi[seg] - z) / mu
@@ -268,7 +307,7 @@ def _crossings(p, u, radius, t_max, t_hits):
 
 
 @tm._njit(parallel=True)
-def _point(l_inc, l_coh, l_pe, l_kf, cdf_inc, cdf_coh, fl_edge, fl_yield, fl_e, fl_cdf,
+def _point(l_inc, l_coh, l_pe, edges, l_kf, cdf_inc, cdf_coh, fl_edge, fl_yield, fl_e, fl_cdf,
            e0, r_split, r_det, r_kill, n_batches, per_batch, seed, coherent):
     """Collided air kerma (keV/g per source photon) on each detector sphere, per batch."""
     nd = r_det.shape[0]
@@ -298,7 +337,7 @@ def _point(l_inc, l_coh, l_pe, l_kf, cdf_inc, cdf_coh, fl_edge, fl_yield, fl_e, 
                 e, w, collided = se[n], sw[n], scol[n]
                 alive = True
                 while alive:
-                    s_inc, s_coh, s_pe, i, f = _parts(l_inc, l_coh, l_pe, 0, e, coherent)
+                    s_inc, s_coh, s_pe, i, f = _parts(l_inc, l_coh, l_pe, edges, 0, e, coherent)
                     st = s_inc + s_coh + s_pe
                     s = -math.log(1.0 - tm._rand(state)) / st
                     # the first splitting-sphere crossing cuts the flight short; only the spheres
@@ -396,10 +435,15 @@ def app_density(material: str) -> float:
 
 
 def _mu(t: dict, m: int, energy_keV: np.ndarray, coherent: bool) -> np.ndarray:
-    """Linear attenuation (1/cm) from the partial tables, log-log as the kernels interpolate."""
+    """Linear attenuation (1/cm) from the partial tables, interpolated exactly as the kernels do."""
+    energy_keV = np.asarray(energy_keV, float)
     x = (np.log(energy_keV) - tm.LOG_E_MIN) / (tm.LOG_E_MAX - tm.LOG_E_MIN) * (tm.N_E - 1)
     grid = np.arange(tm.N_E)
-    total = np.exp(np.interp(x, grid, t["l_inc"][m])) + np.exp(np.interp(x, grid, t["l_pe"][m]))
+    pe = np.empty_like(energy_keV)
+    for k, (e, xk) in enumerate(zip(energy_keV.ravel(), x.ravel())):
+        i = min(max(int(xk), 0), tm.N_E - 2)
+        pe.flat[k] = math.exp(_log_pe(t["l_pe"], t["edges"], m, i, min(max(xk - i, 0.0), 1.0), e))
+    total = np.exp(np.interp(x, grid, t["l_inc"][m])) + pe
     if coherent:
         total = total + np.exp(np.interp(x, grid, t["l_coh"][m]))
     return total
@@ -443,7 +487,7 @@ def narrow_beam(layers: Sequence[tuple[str, float]], energy_keV, fluence, *, coh
     _check_energies(energy)
     layers = [(m, float(x)) for m, x in layers if x > 0]
     names = list(dict.fromkeys(m for m, _ in layers)) or ["concrete"]
-    t = tm.load_tables({m: (densities or {}).get(m) or app_density(m) for m in names})
+    t = _tables({m: (densities or {}).get(m) or app_density(m) for m in names}, False)
     kf = _kf(t, energy)
     tau = sum((_mu(t, names.index(m), energy, coherent) * x / 10.0 for m, x in layers), np.zeros_like(energy))
     return float(np.dot(phi * kf, np.exp(-tau)) / np.dot(phi, kf))
@@ -487,7 +531,7 @@ def slab_transmission(layers: Sequence[tuple[str, float]], energy_keV, fluence, 
     src_w = p_kerma / (q / q.sum()) / kf
     per = max(1, n // n_batches)
     fl_edge, fl_yield, fl_e, fl_cdf = t["fl"]
-    res, lost = _slab(seg_lo, seg_hi, seg_mat, seg_imp, t["l_inc"], t["l_coh"], t["l_pe"], t["l_kf"],
+    res, lost = _slab(seg_lo, seg_hi, seg_mat, seg_imp, t["l_inc"], t["l_coh"], t["l_pe"], t["edges"], t["l_kf"],
                       t["cdf_inc"], t["cdf_coh"], fl_edge, fl_yield, fl_e, fl_cdf, energy, cdf, src_w,
                       n_batches, per, seed, coherent)
     if lost.sum() > 0:
@@ -533,7 +577,7 @@ def point_buildup(material: str, energy_keV: float, mfp: Sequence[float], *, n: 
     r_kill = r_det.max() + 3.0 / mu0          # returns from beyond carry <~e^-6 of a deep tally
     per = max(1, n // n_batches)
     fl_edge, fl_yield, fl_e, fl_cdf = t["fl"]
-    res, lost = _point(t["l_inc"], t["l_coh"], t["l_pe"], t["l_kf"], t["cdf_inc"], t["cdf_coh"],
+    res, lost = _point(t["l_inc"], t["l_coh"], t["l_pe"], t["edges"], t["l_kf"], t["cdf_inc"], t["cdf_coh"],
                        fl_edge, fl_yield, fl_e, fl_cdf, float(energy_keV), r_split, r_det, r_kill,
                        n_batches, per, seed, coherent)
     if lost.sum() > 0:
