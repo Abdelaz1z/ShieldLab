@@ -20,7 +20,7 @@ from shieldlab.physics import beams as bm
 from shieldlab.room import engines as room_engines
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_PATH = ROOT / "app.py"
+APP_PATH = ROOT / "pages" / "0_Barrier_Assessment.py"
 
 ALL_MATERIALS = list(dl.materials()["materials"])
 RADIONUCLIDES = list(dl.radionuclides()["radionuclides"])
