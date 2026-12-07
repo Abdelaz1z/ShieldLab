@@ -989,6 +989,9 @@ _ARABIC_TERMS = {
     "Current project values": "قيم المشروع الحالية",
     "Representative starting values": "قيم ابتدائية تمثيلية",
     "Loaded project file": "ملف مشروع محمّل",
+    "Sample project (examples/pet_uptake_representative.json)": (
+        "المشروع النموذجي (examples/pet_uptake_representative.json)"
+    ),
 }
 
 
