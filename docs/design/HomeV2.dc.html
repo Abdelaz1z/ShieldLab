@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ShieldLab — Home v2</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F5F7FA}
+a{color:#0B7285}a:hover{color:#095C6B}
+.num{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid-bg{background-color:#F5F7FA;background-image:linear-gradient(#E1E8EF 1px,transparent 1px),linear-gradient(90deg,#E1E8EF 1px,transparent 1px);background-size:40px 40px}
+.grid-dark{background-color:#0B1F33;background-image:linear-gradient(#16304A 1px,transparent 1px),linear-gradient(90deg,#16304A 1px,transparent 1px);background-size:40px 40px}
+.nl{color:#334E68;text-decoration:none;font-size:15px;font-weight:500;padding:10px 2px}
+.nl:hover{color:#102A43}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:6px;font-weight:600;font-size:16px;text-decoration:none;box-sizing:border-box}
+.btn:focus-visible,.nl:focus-visible{outline:3px solid #0B7285;outline-offset:2px}
+@media (max-width:760px){.h1{font-size:44px!important}.h2{font-size:32px!important}.big{font-size:48px!important}}
+</style>
+</helmet>
+<div style="font-family:'IBM Plex Sans',system-ui,sans-serif;color:#102A43;background:#F5F7FA;min-width:0">
+
+<!-- NAV -->
+<header style="background:#FFFFFF;border-bottom:1px solid #D9E2EC">
+<nav aria-label="Primary" style="max-width:1240px;margin:0 auto;padding:12px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 36px">
+<a href="#top" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#102A43">
+<svg viewBox="0 0 128 128" width="36" height="36" aria-hidden="true"><g fill="#102A43"><path d="M17 37c0-9 4-16 12-21L64 0l48 24v18L64 18 38 32c-6 3-8 7-8 12 0 6 3 10 10 14l23 13v17L31 70c-10-6-14-17-14-33Z"></path><path d="M18 85v-17l44 25v19L34 99c-10-5-16-15-16-25 0-4 1-7 2-10-1 8 4 15 12 19l30 14v15L29 98c-7-4-11-9-11-13Z"></path><path d="M67 31 91 43v54h24v19H67Z"></path></g><path fill="#0B7285" d="M57 74 66 79v32l-9-4Z"></path><path fill="#9BD8DE" d="M57 74 66 79v4l-9-5Z"></path></svg>
+<span style="font-size:22px;font-weight:700;letter-spacing:-0.015em">ShieldLab</span>
+</a>
+<div style="display:flex;flex-wrap:wrap;gap:4px 24px;flex:1 1 auto">
+<a class="nl" href="#workspaces">Barrier Assessment</a>
+<a class="nl" href="#workspaces">Room Designer</a>
+<a class="nl" href="#methods">Methods &amp; References</a>
+<a class="nl" href="#scope">Safety &amp; Scope</a>
+</div>
+<div style="display:flex;align-items:center;gap:14px">
+<div role="group" aria-label="Language" style="display:flex;border:1px solid #BCCCDC;border-radius:6px;overflow:hidden">
+<button type="button" aria-pressed="true" style="min-height:40px;padding:0 12px;border:0;background:#102A43;color:#FFFFFF;font:600 14px 'IBM Plex Sans',sans-serif">EN</button>
+<button type="button" aria-pressed="false" style="min-height:40px;padding:0 12px;border:0;background:#FFFFFF;color:#102A43;font:600 15px 'IBM Plex Sans Arabic',sans-serif">العربية</button>
+</div>
+<a class="btn" href="#workspaces" style="background:#0B7285;color:#FFFFFF;min-height:44px;padding:0 18px;font-size:15px">Open ShieldLab</a>
+</div>
+</nav>
+</header>
+
+<!-- HERO -->
+<section id="top" class="grid-bg" style="border-bottom:1px solid #D9E2EC">
+<div style="max-width:1240px;margin:0 auto;padding:80px 32px 0;display:flex;flex-direction:column;gap:56px">
+<div style="display:flex;flex-wrap:wrap;gap:32px 64px;align-items:flex-end">
+<div style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;gap:12px">
+<span aria-hidden="true" style="display:flex;height:22px"><span style="width:10px;background:#102A43"></span><span style="width:6px;background:#0B7285"></span><span style="width:4px;background:#9BD8DE"></span></span>
+<span class="num" style="font-size:14px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#0B7285">Photon shielding · design &amp; verification</span>
+</div>
+<h1 class="h1" style="margin:0;font-size:80px;line-height:0.98;font-weight:700;letter-spacing:-0.035em">Every barrier.<br>Every opening.<br><span style="color:#0B7285">Every number cited.</span></h1>
+</div>
+<div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:24px;padding-bottom:8px">
+<p style="margin:0;font-size:19px;line-height:1.55;color:#334E68">ShieldLab checks the dose through each wall, door, window and duct of a medical radiation room against your design goal — and says plainly when a result needs a qualified reviewer.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<a class="btn" href="#workspaces" style="background:#102A43;color:#FFFFFF">Design a room
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a class="btn" href="#workspaces" style="background:#FFFFFF;color:#102A43;border:1.5px solid #102A43">Check one barrier</a>
+</div>
+</div>
+</div>
+
+<!-- App window -->
+<div style="background:#FFFFFF;border:1px solid #BCCCDC;border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 24px 60px rgba(16,42,67,0.14);overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid #D9E2EC;background:#F8FAFC">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
+<span style="font-size:16px;font-weight:600">PET uptake room — representative</span>
+<span style="font-size:13px;color:#52606D;padding:4px 10px;border:1px solid #D9E2EC;border-radius:4px;background:#FFFFFF">Check mode</span>
+<span style="font-size:13px;color:#52606D;padding:4px 10px;border:1px solid #D9E2EC;border-radius:4px;background:#FFFFFF">NCRP</span>
+</div>
+<span style="font-size:13px;color:#52606D">Illustrative example</span>
+</div>
+<div style="display:flex;flex-wrap:wrap">
+<!-- Paths -->
+<div style="flex:1 1 260px;min-width:0;border-right:1px solid #D9E2EC;padding:20px;display:flex;flex-direction:column;gap:4px">
+<span style="font-size:13px;font-weight:600;color:#52606D;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px">Paths</span>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px"><span>N wall · Control room</span><span class="num" style="color:#486581">170 mm</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px"><span>N window</span><span class="num" style="color:#486581">2 mm Pb</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px"><span>E wall · Public corridor</span><span class="num" style="color:#486581">100 mm</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px"><span>E door</span><span class="num" style="color:#486581">2 mm Pb</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 10px;margin:0 -10px;border-radius:6px;background:#FFF4D6;border:1.5px solid #D69E2E;font-size:14px;font-weight:600;color:#5C3D00"><span style="display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"></path><path d="M12 10v5M12 18v.01"></path></svg>E duct</span><span class="num">r 30 mm</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px"><span>S wall · Uptake room 2</span><span class="num" style="color:#486581">100 mm</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0;font-size:14px"><span>W wall · Outdoor</span><span class="num" style="color:#486581">0 mm</span></div>
+</div>
+<!-- Plan -->
+<div class="grid-dark" style="flex:999 1 460px;min-width:0;padding:20px;display:flex;align-items:center;justify-content:center">
+<svg viewBox="0 0 560 380" width="100%" style="max-width:640px" role="img" aria-label="Room plan 4.0 by 3.5 metres with F-18 source, attenuation contours, and the east duct path highlighted for review.">
+<defs><pattern id="h2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#486581" stroke-width="2.5"></line></pattern></defs>
+<rect x="120" y="70" width="320" height="250" fill="#102A43"></rect>
+<circle cx="280" cy="195" r="150" fill="none" stroke="#0B7285" stroke-opacity="0.35" stroke-width="1"></circle>
+<circle cx="280" cy="195" r="110" fill="none" stroke="#0B7285" stroke-opacity="0.55" stroke-width="1"></circle>
+<circle cx="280" cy="195" r="70" fill="none" stroke="#9BD8DE" stroke-opacity="0.6" stroke-width="1"></circle>
+<circle cx="280" cy="195" r="36" fill="none" stroke="#9BD8DE" stroke-width="1.5"></circle>
+<rect x="108" y="58" width="344" height="12" fill="url(#h2)" stroke="#9FB3C8"></rect>
+<rect x="440" y="70" width="12" height="250" fill="url(#h2)" stroke="#9FB3C8"></rect>
+<rect x="108" y="320" width="344" height="12" fill="url(#h2)" stroke="#9FB3C8"></rect>
+<rect x="116" y="70" width="4" height="250" fill="#9FB3C8"></rect>
+<rect x="240" y="55" width="80" height="18" fill="#9BD8DE"></rect>
+<rect x="437" y="110" width="18" height="70" fill="#F5F7FA"></rect>
+<line x1="280" y1="195" x2="438" y2="258" stroke="#F6C343" stroke-width="2.5" stroke-dasharray="7 6"></line>
+<circle cx="446" cy="260" r="11" fill="#F6C343"></circle>
+<circle cx="280" cy="195" r="11" fill="#9BD8DE"></circle>
+<text x="280" y="244" text-anchor="middle" font-family="IBM Plex Mono" font-size="13" fill="#F5F7FA">F-18 · 555 MBq</text>
+<text x="280" y="36" text-anchor="middle" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#F5F7FA">N · Control room · T = 1</text>
+<text x="280" y="360" text-anchor="middle" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#F5F7FA">S · Second uptake room · T = 0.5</text>
+<text x="470" y="150" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#F5F7FA">E · Corridor</text>
+<text x="470" y="166" font-family="IBM Plex Mono" font-size="12" fill="#9FB3C8">T = 0.125</text>
+<text x="470" y="264" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#F6C343">Duct</text>
+<text x="62" y="190" text-anchor="middle" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#F5F7FA">W</text>
+<text x="62" y="207" text-anchor="middle" font-family="IBM Plex Sans" font-size="12" fill="#9FB3C8">Outdoor</text>
+<text x="132" y="308" font-family="IBM Plex Mono" font-size="12" fill="#9FB3C8">4.0 × 3.5 × 3.0 m</text>
+</svg>
+</div>
+<!-- Decision -->
+<div style="flex:1 1 280px;min-width:0;border-left:1px solid #D9E2EC;padding:20px;display:flex;flex-direction:column;gap:16px">
+<span style="font-size:13px;font-weight:600;color:#52606D;letter-spacing:0.06em;text-transform:uppercase">Decision</span>
+<div style="border:2px solid #B7791F;background:#FFF4D6;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px">
+<span style="display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:0.04em;color:#5C3D00"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"></path><path d="M12 10v5M12 18v.01"></path></svg>REVIEW REQUIRED</span>
+<span style="font-size:14px;line-height:1.5;color:#4A3500">Duct streaming is a screening-tier result and needs independent review before sign-off.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:14px;color:#334E68">
+<div style="display:flex;justify-content:space-between;gap:8px"><span>Source</span><span class="num" style="color:#102A43">F-18</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px"><span>Patients / week</span><span class="num" style="color:#102A43">30</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px"><span>Residence</span><span class="num" style="color:#102A43">60 min</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px"><span>Engines</span><span style="color:#102A43">Analytical + surrogate</span></div>
+</div>
+<a href="#scope" style="font-size:14px;font-weight:600;margin-top:auto">Export review package →</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- PROOF BAND -->
+<section aria-label="Validation" style="background:#102A43;color:#FFFFFF">
+<div style="max-width:1240px;margin:0 auto;padding:56px 32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="num" style="font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:#9BD8DE">IAEA SRS 47 · Co-60 primary</span>
+<span class="num big" style="font-size:60px;font-weight:500;letter-spacing:-0.02em">1034<span style="font-size:24px;color:#9FB3C8"> mm</span></span>
+<span style="font-size:15px;color:#BCCCDC">concrete — published report: <span class="num">1033 mm</span></span>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="num" style="font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:#9BD8DE">NRC RG 8.39 · I-131 Example 2</span>
+<span class="num big" style="font-size:60px;font-weight:500;letter-spacing:-0.02em">4.53<span style="font-size:24px;color:#9FB3C8"> mSv</span></span>
+<span style="font-size:15px;color:#BCCCDC">released-patient dose — published report: <span class="num">4.53 mSv</span></span>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="num" style="font-size:13px;letter-spacing:0.1em;text-transform:uppercase;color:#9BD8DE">Modalities covered</span>
+<span class="num big" style="font-size:60px;font-weight:500;letter-spacing:-0.02em">11<span style="font-size:24px;color:#9FB3C8"> modalities</span></span>
+<span style="font-size:15px;color:#BCCCDC">Radiography, CT, dental, fluoro, mammo, angio, Co-60 / 4–24 MV, I-131, Tc-99m, F-18, Lu-177</span>
+</div>
+</div>
+</section>
+
+<!-- WORKSPACES -->
+<section id="workspaces">
+<div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-wrap:wrap;gap:16px 64px;align-items:flex-end;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:14px;flex:1 1 520px;min-width:0">
+<span class="num" style="font-size:14px;font-weight:600;color:#0B7285">01 — Workspaces</span>
+<h2 class="h2" style="margin:0;font-size:48px;line-height:1.05;letter-spacing:-0.03em">Start with one wall,<br>or the whole room.</h2>
+</div>
+<p style="margin:0;flex:1 1 360px;min-width:0;font-size:18px;line-height:1.55;color:#334E68">Both workspaces lead with the decision, then the margin, the evidence and the next action.</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px">
+<article style="background:#FFFFFF;border:1px solid #D9E2EC;border-radius:14px;overflow:hidden;display:flex;flex-direction:column">
+<div class="grid-bg" style="height:180px;display:flex;align-items:center;justify-content:center;gap:0;border-bottom:1px solid #D9E2EC" aria-hidden="true">
+<span style="width:56px;height:120px;background:#102A43"></span><span style="width:28px;height:120px;background:#0B7285"></span><span style="width:84px;height:120px;background:#BCCCDC"></span>
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none"><path d="M0 20 C40 30 70 80 120 104" stroke="#0B7285" stroke-width="2.5"></path><path d="M0 20 h120" stroke="#9FB3C8" stroke-dasharray="4 4"></path></svg>
+</div>
+<div style="padding:32px;display:flex;flex-direction:column;gap:16px;flex:1">
+<h3 style="margin:0;font-size:26px;letter-spacing:-0.01em">Barrier Assessment</h3>
+<p style="margin:0;font-size:16px;line-height:1.6;color:#334E68">Stack lead, concrete, barite, steel, gypsum, brick or glass. Get transmitted primary, scatter and leakage, the required and preferred thickness, and lead/concrete equivalents.</p>
+<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.85;color:#334E68">
+<li>Archer broad-beam and TVL models</li>
+<li>Alternatives ranked by thickness, cost and areal mass</li>
+<li>One-page PDF summary and full HTML audit report</li>
+</ul>
+<a class="btn" href="#top" style="align-self:flex-start;margin-top:8px;background:#FFFFFF;color:#102A43;border:1.5px solid #102A43">Check a barrier</a>
+</div>
+</article>
+<article style="background:#102A43;color:#FFFFFF;border-radius:14px;overflow:hidden;display:flex;flex-direction:column">
+<div class="grid-dark" style="height:180px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #1F3B57" aria-hidden="true">
+<svg width="220" height="140" viewBox="0 0 220 140" fill="none"><rect x="40" y="10" width="140" height="120" stroke="#9BD8DE" stroke-width="6"></rect><circle cx="110" cy="70" r="40" stroke="#0B7285"></circle><circle cx="110" cy="70" r="22" stroke="#9BD8DE"></circle><circle cx="110" cy="70" r="7" fill="#9BD8DE"></circle><path d="M110 70 L176 104" stroke="#F6C343" stroke-width="2" stroke-dasharray="5 4"></path><circle cx="180" cy="106" r="6" fill="#F6C343"></circle></svg>
+</div>
+<div style="padding:32px;display:flex;flex-direction:column;gap:16px;flex:1">
+<h3 style="margin:0;font-size:26px;letter-spacing:-0.01em">Room Designer</h3>
+<p style="margin:0;font-size:16px;line-height:1.6;color:#D9E2EC">Four walls, adjacent areas and occupancy, source position, doors, windows, ducts and mazes. Design mode suggests thicknesses; Check mode verifies a declared build.</p>
+<ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.85;color:#D9E2EC">
+<li>Live plan with a status on every path</li>
+<li>Analytical engine beside a Monte Carlo–trained surrogate with 95% intervals</li>
+<li>PDF, Excel, regulatory HTML and project JSON</li>
+</ul>
+<a class="btn" href="#top" style="align-self:flex-start;margin-top:8px;background:#9BD8DE;color:#102A43">Design a room</a>
+</div>
+</article>
+</div>
+</div>
+</section>
+
+<!-- STATUS LADDER -->
+<section style="background:#FFFFFF;border-top:1px solid #D9E2EC;border-bottom:1px solid #D9E2EC">
+<div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:48px">
+<div style="display:flex;flex-direction:column;gap:14px;max-width:780px">
+<span class="num" style="font-size:14px;font-weight:600;color:#0B7285">02 — Honest results</span>
+<h2 class="h2" style="margin:0;font-size:48px;line-height:1.05;letter-spacing:-0.03em">Four answers. Never a quiet green.</h2>
+<p style="margin:0;font-size:18px;line-height:1.55;color:#334E68">Narrow margins, confidence bounds that cross the goal, out-of-domain geometry and screening-tier ducts are raised before any export. Each state has a word and a shape, so it survives grayscale print and colour-vision deficiency.</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0;border:1px solid #D9E2EC;border-radius:14px;overflow:hidden">
+<div style="padding:28px;display:flex;flex-direction:column;gap:14px;border-top:6px solid #1E7B4A">
+<span style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:0.04em;color:#14532D"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>PASS</span>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#334E68">Every evaluated path meets its goal with no review trigger. Shown with the critical dose and its margin.</p>
+</div>
+<div style="padding:28px;display:flex;flex-direction:column;gap:14px;border-top:6px solid #B7791F;background:#FFFBF0">
+<span style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:0.04em;color:#7A4F00"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"></path><path d="M12 10v5M12 18v.01"></path></svg>REVIEW REQUIRED</span>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#334E68">The estimate may pass, but margin, uncertainty or model scope stops an unqualified pass. Reasons and next action listed.</p>
+</div>
+<div style="padding:28px;display:flex;flex-direction:column;gap:14px;border-top:6px solid #B42318">
+<span style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:0.04em;color:#8A1C12"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="m9 9 6 6M15 9l-6 6"></path></svg>FAIL</span>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#334E68">At least one path exceeds its goal. Failed paths, dose versus goal and the corrective build come first.</p>
+</div>
+<div style="padding:28px;display:flex;flex-direction:column;gap:14px;border-top:6px dashed #7B8794;background:#F8FAFC">
+<span style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:0.04em;color:#3E4C59"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle><path d="M8 12h8"></path></svg>NOT EVALUATED</span>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#334E68">No defensible number from the available model. ShieldLab says what is missing — often a full Monte Carlo run.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- METHODS -->
+<section id="methods">
+<div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-direction:column;gap:40px">
+<div style="display:flex;flex-wrap:wrap;gap:16px 64px;align-items:flex-end;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:14px;flex:1 1 520px;min-width:0">
+<span class="num" style="font-size:14px;font-weight:600;color:#0B7285">03 — Methods</span>
+<h2 class="h2" style="margin:0;font-size:48px;line-height:1.05;letter-spacing:-0.03em">The formalisms regulators already accept.</h2>
+</div>
+<a href="#methods" style="font-size:16px;font-weight:600">Open the reference library →</a>
+</div>
+<div style="overflow-x:auto;border:1px solid #D9E2EC;border-radius:14px;background:#FFFFFF">
+<table style="width:100%;border-collapse:collapse;font-size:16px;min-width:640px">
+<thead><tr style="text-align:left">
+<th scope="col" style="padding:16px 24px;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#52606D;border-bottom:1px solid #D9E2EC">Modality</th>
+<th scope="col" style="padding:16px 24px;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#52606D;border-bottom:1px solid #D9E2EC">Transmission model</th>
+<th scope="col" style="padding:16px 24px;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#52606D;border-bottom:1px solid #D9E2EC">Source</th>
+</tr></thead>
+<tbody>
+<tr><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-weight:600">Diagnostic X-ray, fluoro, mammo, dental, angio</td><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4">Archer broad-beam</td><td class="num" style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-size:14px;color:#0B7285">NCRP 147 · B.1, C.1</td></tr>
+<tr><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-weight:600">CT</td><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4">DLP-normalised scatter, Archer fit</td><td class="num" style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-size:14px;color:#0B7285">NCRP 147 §5.5 · SFDA NDRLs</td></tr>
+<tr><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-weight:600">LINAC / Co-60</td><td style="padding:18px 24px;border-bottom:1px solid #EEF1F4">TVL₁ / TVLₑ</td><td class="num" style="padding:18px 24px;border-bottom:1px solid #EEF1F4;font-size:14px;color:#0B7285">IAEA SRS 47 · T4, 5, 8, 11</td></tr>
+<tr><td style="padding:18px 24px;font-weight:600">I-131, Tc-99m, F-18, Lu-177</td><td style="padding:18px 24px">Broad-beam TVL / HVL</td><td class="num" style="padding:18px 24px;font-size:14px;color:#0B7285">AAPM TG-108 · Oumano 2025</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<!-- BILINGUAL -->
+<section class="grid-dark" style="color:#FFFFFF">
+<div style="max-width:1240px;margin:0 auto;padding:104px 32px;display:flex;flex-wrap:wrap;gap:48px;align-items:center">
+<div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<span class="num" style="font-size:14px;font-weight:600;color:#9BD8DE">04 — Bilingual</span>
+<h2 class="h2" style="margin:0;font-size:48px;line-height:1.05;letter-spacing:-0.03em">English and العربية, without losing a value.</h2>
+<p style="margin:0;font-size:18px;line-height:1.55;color:#D9E2EC">Switch language at any step. Values, units and project state never reset, and units stay left-to-right inside Arabic text.</p>
+</div>
+<div style="flex:1 1 460px;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="background:#FFFFFF;color:#102A43;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px">
+<span style="font-size:13px;color:#52606D">North wall</span>
+<span style="font-size:17px;font-weight:600">Control room</span>
+<span class="num" style="font-size:15px">170 mm concrete</span>
+<span class="num" style="font-size:15px">T = 1</span>
+</div>
+<div dir="rtl" lang="ar" style="background:#FFFFFF;color:#102A43;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px;font-family:'IBM Plex Sans Arabic',sans-serif">
+<span style="font-size:14px;color:#52606D">الجدار الشمالي</span>
+<span style="font-size:18px;font-weight:600">غرفة التحكم</span>
+<span class="num" dir="ltr" style="font-size:15px;align-self:flex-end">170 mm concrete</span>
+<span class="num" dir="ltr" style="font-size:15px;align-self:flex-end">T = 1</span>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SCOPE + CTA -->
+<section id="scope">
+<div style="max-width:1240px;margin:0 auto;padding:104px 32px 56px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:14px">
+<span class="num" style="font-size:14px;font-weight:600;color:#0B7285">05 — Safety &amp; scope</span>
+<h2 class="h2" style="margin:0;font-size:40px;line-height:1.1;letter-spacing:-0.025em">What ShieldLab is — and isn't.</h2>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">
+<div style="background:#FFFFFF;border:1px solid #D9E2EC;border-radius:12px;padding:24px;font-size:15px;line-height:1.6;color:#334E68"><strong style="color:#102A43;display:block;margin-bottom:6px;font-size:17px">Decision support, not sign-off</strong>Final construction designs need review and sign-off by a qualified Radiation Safety Officer or medical physicist.</div>
+<div style="background:#FFFFFF;border:1px solid #D9E2EC;border-radius:12px;padding:24px;font-size:15px;line-height:1.6;color:#334E68"><strong style="color:#102A43;display:block;margin-bottom:6px;font-size:17px">Photons only</strong>LINAC photoneutron design above 10 MV is outside the supported scope.</div>
+<div style="background:#FFFFFF;border:1px solid #D9E2EC;border-radius:12px;padding:24px;font-size:15px;line-height:1.6;color:#334E68"><strong style="color:#102A43;display:block;margin-bottom:6px;font-size:17px">Costs are estimates</strong>The cost roll-up covers solid walls; doors, windows, ducts and mazes are not included.</div>
+</div>
+</div>
+<div style="max-width:1240px;margin:0 auto;padding:0 32px 104px">
+<div style="background:#102A43;color:#FFFFFF;border-radius:16px;overflow:hidden;display:flex;flex-wrap:wrap;align-items:stretch">
+<div style="flex:999 1 480px;min-width:0;padding:48px;display:flex;flex-direction:column;gap:20px">
+<h2 class="h2" style="margin:0;font-size:40px;line-height:1.1;letter-spacing:-0.025em">Open the sample PET uptake room.</h2>
+<p style="margin:0;font-size:17px;line-height:1.55;color:#D9E2EC">Load the representative project, switch to Check mode and follow the duct path from plan to review package.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<a class="btn" href="#top" style="background:#9BD8DE;color:#102A43">Open sample project</a>
+<a class="btn" href="#workspaces" style="color:#FFFFFF;border:1.5px solid #9BD8DE">Start from scratch</a>
+</div>
+</div>
+<div aria-hidden="true" style="flex:1 1 220px;display:flex;min-height:160px">
+<span style="flex:3;background:#0B7285"></span><span style="flex:2;background:#3A97A6"></span><span style="flex:1.4;background:#9BD8DE"></span><span style="flex:1;background:#D4EFF2"></span>
+</div>
+</div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer style="background:#FFFFFF;border-top:1px solid #D9E2EC">
+<div style="max-width:1240px;margin:0 auto;padding:32px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:14px;color:#52606D">
+<span><strong style="color:#102A43">ShieldLab</strong> · Photon shielding design &amp; verification for medical facilities</span>
+<span>MIT licence · <a href="#methods">References</a> · <a href="#scope">Scope</a></span>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

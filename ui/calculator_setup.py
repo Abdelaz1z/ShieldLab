@@ -252,7 +252,7 @@ def _layer_row(layer: dict, layer_index: int, material_names: list[str],
     narrow_beam = narrow_beam or set()
     point_kernel = point_kernel or set()
     st.markdown(f"**{t('layer', number=layer_index + 1)}**")
-    material_col, thickness_col, action_col = st.columns([2.4, 1.55, 0.85])
+    material_col, thickness_col, action_col = st.columns([2.0, 1.8, 1.1])
     material_labels = {
         material: _material_label(material, narrow_beam, point_kernel)
         for material in material_names

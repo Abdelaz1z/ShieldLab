@@ -1,13 +1,16 @@
 """ShieldLab home page: the product overview and workspace chooser.
 
-Presentation only. Every figure shown here is either a user-facing input from
-``examples/pet_uptake_representative.json`` or a published validation result
-reproduced by ``tests/``; nothing here is computed.
+Presentation only. Every figure shown here is either an input or an engine result
+for ``examples/pet_uptake_representative.json`` (Check mode, analytical engine),
+or a published validation result reproduced by ``tests/``. Nothing is computed at
+render time; ``tests/test_home_page.py`` recomputes each figure and fails if the
+engine and this page ever disagree.
 """
 
 from __future__ import annotations
 
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 
@@ -16,15 +19,32 @@ from .design_system import inject_styles, render_sidebar_footer
 from .product_shell import render_sidebar
 
 
+SAMPLE_PROJECT = Path(__file__).resolve().parents[1] / "examples" / "pet_uptake_representative.json"
+
 ROOM_PAGE = "pages/1_Room_Designer.py"
 BARRIER_PAGE = "pages/0_Barrier_Assessment.py"
 DRAW_PAGE = "pages/2_Draw_and_Survey.py"
+
+# The sample room as the analytical engine evaluates it in Check mode: copy key,
+# declared barrier, status, and dose / (P/T) for the failing openings.
+SAMPLE_PATHS = (
+    ("p_n_wall", "170 mm", "review"),
+    ("p_n_window", "2 mm Pb", "fail"),
+    ("p_e_wall", "100 mm", "review"),
+    ("p_e_door", "2 mm Pb", "fail"),
+    ("p_e_duct", "r 30 mm", "review"),
+    ("p_s_wall", "100 mm", "review"),
+    ("p_w_wall", "0 mm", "pass"),
+)
+SAMPLE_DECISION = "fail"
+SAMPLE_OVER_GOAL = {"window": "4.5×", "door": "2.1×"}
 
 
 _COPY = {
     "en": {
         "eyebrow": "Photon shielding · design & verification",
-        "h1_a": "Every barrier. Every opening.",
+        "h1_a": "Every barrier.",
+        "h1_a2": "Every opening.",
         "h1_b": "Every number cited.",
         "lede": (
             "ShieldLab checks the dose through each wall, door, window and duct of a "
@@ -39,11 +59,14 @@ _COPY = {
         "check_mode": "Check mode",
         "paths": "Paths",
         "decision": "Decision",
-        "review_required": "REVIEW REQUIRED",
-        "duct_reason": (
-            "Duct streaming is a screening-tier result and needs independent review "
-            "before sign-off."
+        "decision_reason": (
+            "The {lead} window and door transmit {window} and {door} their weekly "
+            "goal. The duct and three thin-margin walls also need review."
         ),
+        "open_room": "Open this room in Check mode",
+        "tag_pass": "PASS",
+        "tag_review": "REVIEW",
+        "tag_fail": "FAIL",
         "p_n_wall": "N wall · Control room",
         "p_n_window": "N window",
         "p_e_wall": "E wall · Public corridor",
@@ -57,9 +80,14 @@ _COPY = {
         "engines": "Engines",
         "engines_v": "Analytical + surrogate",
         "plan_label": (
-            "Room plan, 4.0 by 3.5 metres, F-18 source at the centre, east duct "
-            "path highlighted for review."
+            "Room plan, 4.0 by 3.5 metres, F-18 source at the centre. The north window "
+            "and east door fail; the east duct is flagged for review."
         ),
+        "plan_n": "N · Control room",
+        "plan_s": "S · Uptake room 2",
+        "plan_e": "E · Corridor",
+        "plan_w": "W · Outdoor",
+        "plan_duct": "Duct",
         "v1_label": "IAEA SRS 47 · Co-60 primary",
         "v1_note": "concrete — published report: ",
         "v2_label": "NRC RG 8.39 · I-131 Example 2",
@@ -83,7 +111,7 @@ _COPY = {
             "thickness, and lead/concrete equivalents."
         ),
         "barrier_li": (
-            "Archer broad-beam and TVL models",
+            "Archer broad-beam, TVL and ANS-6.4.3 point-kernel models",
             "Alternatives ranked by thickness, cost and areal mass",
             "One-page PDF summary and full HTML audit report",
         ),
@@ -135,8 +163,11 @@ _COPY = {
             ("Diagnostic X-ray, fluoro, mammo, dental, angio", "Archer broad-beam", "NCRP 147 · B.1, C.1"),
             ("CT", "DLP-normalised scatter, Archer fit", "NCRP 147 §5.5 · SFDA NDRLs"),
             ("LINAC / Co-60", "TVL₁ / TVLₑ", "IAEA SRS 47 · T4, 5, 8, 11"),
-            ("I-131, Tc-99m, F-18, Lu-177", "Broad-beam TVL / HVL", "AAPM TG-108 · Oumano 2025"),
+            ("I-131, Tc-99m, F-18, Lu-177", "Broad-beam TVL / HVL; steel derived and cross-checked", "AAPM TG-108 · Oumano 2025 · IAEA SRS 47"),
+            ("Other materials and energies", "Point kernel with G-P build-up", "ANSI/ANS-6.4.3 · NUREG/CR-5740"),
+            ("Mixed-material barriers", "Equivalent-thickness envelope, flagged for review", "NCRP 147 x_pre · Simpkin 2007"),
         ),
+        "methods_link": "Read the data sources and validation",
         "s4": "04 — Bilingual",
         "s4_h": "English and العربية, without losing a value.",
         "s4_p": (
@@ -163,13 +194,22 @@ _COPY = {
         ),
         "cta_h": "Open the sample PET uptake room.",
         "cta_p": (
-            "Load examples/pet_uptake_representative.json in the Room Designer, switch "
-            "to Check mode and follow the duct path from plan to review package."
+            "Load examples/pet_uptake_representative.json straight into Check mode. Two "
+            "openings fail and the duct is screening-tier: follow each from the plan to "
+            "the corrective build and the review package."
         ),
+        "cta_sample": "Open sample project",
+        "cta_scratch": "Start from scratch",
+        "sample_error": "The sample project could not be loaded: {error}",
+        "footer_tag": "Photon shielding design & verification for medical facilities",
+        "footer_licence": "MIT licence",
+        "footer_refs": "References",
+        "footer_scope": "Scope",
     },
     "ar": {
         "eyebrow": "تدريع الفوتونات · التصميم والتحقق",
-        "h1_a": "كل حاجز. كل فتحة.",
+        "h1_a": "كل حاجز.",
+        "h1_a2": "كل فتحة.",
         "h1_b": "وكل رقم موثّق بمرجعه.",
         "lede": (
             "يتحقق ShieldLab من الجرعة النافذة عبر كل جدار وباب ونافذة ومجرى تهوية في "
@@ -184,11 +224,15 @@ _COPY = {
         "check_mode": "وضع التحقق",
         "paths": "المسارات",
         "decision": "القرار",
-        "review_required": "تتطلب مراجعة",
-        "duct_reason": (
-            "نتيجة تسرّب مجرى التهوية من مستوى الفحص الأولي وتحتاج إلى مراجعة مستقلة "
-            "قبل الاعتماد."
+        "decision_reason": (
+            "تنفذ النافذة والباب المصنوعان من {lead} جرعةً تبلغ {window} و{door} من "
+            "الهدف الأسبوعي. ويحتاج مجرى التهوية وثلاثة جدران ذات هامش ضيق إلى مراجعة "
+            "أيضًا."
         ),
+        "open_room": "افتح هذه الغرفة في وضع التحقق",
+        "tag_pass": "مقبول",
+        "tag_review": "مراجعة",
+        "tag_fail": "مرفوض",
         "p_n_wall": "الجدار الشمالي · غرفة التحكم",
         "p_n_window": "النافذة الشمالية",
         "p_e_wall": "الجدار الشرقي · ممر عام",
@@ -202,9 +246,14 @@ _COPY = {
         "engines": "المحركات",
         "engines_v": "تحليلي + بديل",
         "plan_label": (
-            "مخطط الغرفة 4.0 × 3.5 م، مصدر F-18 في المركز، ومسار مجرى التهوية الشرقي "
-            "مُعلَّم للمراجعة."
+            "مخطط الغرفة 4.0 × 3.5 م، مصدر F-18 في المركز. النافذة الشمالية والباب "
+            "الشرقي مرفوضان، ومجرى التهوية الشرقي مُعلَّم للمراجعة."
         ),
+        "plan_n": "ش · غرفة التحكم",
+        "plan_s": "ج · غرفة امتصاص 2",
+        "plan_e": "شر · الممر",
+        "plan_w": "غ · خارجي",
+        "plan_duct": "مجرى",
         "v1_label": "IAEA SRS 47 · حاجز أولي Co-60",
         "v1_note": "خرسانة — القيمة المنشورة: ",
         "v2_label": "NRC RG 8.39 · I-131 المثال 2",
@@ -225,7 +274,7 @@ _COPY = {
             "المطلوبة والمفضلة، والمكافئ الرصاصي والخرساني."
         ),
         "barrier_li": (
-            "نماذج Archer للحزمة العريضة وTVL",
+            "نماذج Archer للحزمة العريضة وTVL ونواة النقطة وفق ANS-6.4.3",
             "بدائل مرتبة حسب السماكة والتكلفة والكتلة السطحية",
             "ملخص PDF من صفحة واحدة وتقرير تدقيق HTML كامل",
         ),
@@ -267,8 +316,11 @@ _COPY = {
             ("الأشعة التشخيصية، التنظير، الماموغرافي، الأسنان، القسطرة", "Archer للحزمة العريضة", "NCRP 147 · B.1, C.1"),
             ("CT", "تشتت مُعاير بـ DLP، ملاءمة Archer", "NCRP 147 §5.5 · SFDA NDRLs"),
             ("LINAC / Co-60", "TVL₁ / TVLₑ", "IAEA SRS 47 · T4, 5, 8, 11"),
-            ("I-131، Tc-99m، F-18، Lu-177", "TVL / HVL للحزمة العريضة", "AAPM TG-108 · Oumano 2025"),
+            ("I-131، Tc-99m، F-18، Lu-177", "TVL / HVL للحزمة العريضة؛ الفولاذ مشتق ومُتحقق منه", "AAPM TG-108 · Oumano 2025 · IAEA SRS 47"),
+            ("مواد وطاقات أخرى", "نواة النقطة مع معامل التراكم G-P", "ANSI/ANS-6.4.3 · NUREG/CR-5740"),
+            ("حواجز متعددة المواد", "غلاف السماكة المكافئة، مع طلب مراجعة", "NCRP 147 x_pre · Simpkin 2007"),
         ),
+        "methods_link": "اطّلع على مصادر البيانات والتحقق",
         "s4": "04 — ثنائي اللغة",
         "s4_h": "العربية والإنجليزية، دون فقدان أي قيمة.",
         "s4_p": (
@@ -292,9 +344,17 @@ _COPY = {
         ),
         "cta_h": "افتح غرفة امتصاص PET النموذجية.",
         "cta_p": (
-            "حمّل الملف examples/pet_uptake_representative.json في مصمم الغرفة، وانتقل "
-            "إلى وضع التحقق، وتتبّع مسار مجرى التهوية من المخطط حتى حزمة المراجعة."
+            "حمّل الملف examples/pet_uptake_representative.json مباشرةً في وضع التحقق. "
+            "تُرفض فتحتان ومجرى التهوية من مستوى الفحص الأولي: تتبّع كلًّا منها من المخطط "
+            "إلى البناء التصحيحي وحزمة المراجعة."
         ),
+        "cta_sample": "افتح المشروع النموذجي",
+        "cta_scratch": "ابدأ من الصفر",
+        "sample_error": "تعذّر تحميل المشروع النموذجي: {error}",
+        "footer_tag": "تصميم تدريع الفوتونات والتحقق منه للمنشآت الطبية",
+        "footer_licence": "رخصة MIT",
+        "footer_refs": "المراجع",
+        "footer_scope": "النطاق",
     },
 }
 
@@ -320,7 +380,7 @@ _CSS = """
 .slh-intro{margin:14px 0 0!important;max-width:760px;font-size:18px!important;line-height:1.55;color:#334E68}
 .slh-window{margin-top:36px;background:#FFFFFF;border:1px solid #BCCCDC;border-radius:14px;box-shadow:0 24px 60px rgba(16,42,67,.14);overflow:hidden}
 .slh-wbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 20px;border-bottom:1px solid #D9E2EC;background:#F8FAFC;font-size:16px;font-weight:600}
-.slh-chip{font-size:13px;font-weight:500;color:#52606D;padding:4px 10px;border:1px solid #D9E2EC;border-radius:4px;background:#FFFFFF;margin-inline-start:8px}
+.slh-chip{display:inline-block;white-space:nowrap;font-size:13px;font-weight:500;color:#52606D;padding:4px 10px;border:1px solid #D9E2EC;border-radius:4px;background:#FFFFFF;margin-inline-start:8px}
 .slh-wbody{display:flex;flex-wrap:wrap}
 .slh-col{flex:1 1 260px;min-width:0;padding:20px;display:flex;flex-direction:column;gap:4px}
 .slh-col+.slh-col{border-inline-start:1px solid #D9E2EC}
@@ -338,6 +398,16 @@ _CSS = """
 .slh-state strong{display:flex;align-items:center;gap:8px;letter-spacing:.04em}
 .slh-state.review{border:2px solid #B7791F;background:#FFF4D6;color:#4A3500}
 .slh-state.review strong{color:#5C3D00}
+.slh-state.fail{border:2px solid #B42318;background:#FFF1F0;color:#5A130C}
+.slh-state.fail strong{color:#8A1C12}
+.slh-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.05em;padding:1px 6px;border-radius:4px;border:1px solid currentColor;margin-inline-start:8px}
+.slh-tag.pass{color:#14532D;background:#EAF6EE}.slh-tag.review{color:#7A4F00;background:#FFF8E6}.slh-tag.fail{color:#8A1C12;background:#FFF1F0}
+.slh-row .slh-val{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.slh-row.fail{background:#FFF1F0;margin:0 -10px;padding:10px;border-radius:6px}
+.slh-link{display:inline-block;margin-top:8px;font-size:15px;font-weight:600;color:#0B7285!important;text-decoration:underline;text-underline-offset:3px}
+.slh-link:focus-visible{outline:3px solid #0B7285;outline-offset:2px}
+.slh-foot{margin-top:clamp(40px,6vw,72px);padding:28px 0 8px;border-top:1px solid #D9E2EC;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;font-size:14px;color:#334E68}
+.slh-foot a{color:#0B7285!important}
 .slh-proof{margin-top:28px;border-radius:16px;background:#102A43;color:#FFFFFF;padding:40px clamp(20px,4vw,48px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:32px}
 .slh-proof div{display:flex;flex-direction:column;gap:8px}
 .slh-proof .k{font-family:var(--sl-font-mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9BD8DE}
@@ -386,16 +456,15 @@ _CSS = """
 [class*="st-key-slh_cta_primary"] a[data-testid="stPageLink-NavLink"] p,
 [class*="st-key-slh_cta_primary"] a[data-testid="stPageLink-NavLink"] span{color:#FFFFFF}
 [class*="st-key-slh_cta"] a[data-testid="stPageLink-NavLink"]:hover{border-color:#0B7285}
+.st-key-slh_cta_primary_sample button{min-height:50px;border-radius:8px;background:#102A43;border:1.5px solid #102A43;color:#FFFFFF}
+.st-key-slh_cta_primary_sample button p{font-size:16px;font-weight:600;color:#FFFFFF}
+.st-key-slh_cta_primary_sample button:hover{background:#0B2438;border-color:#0B7285}
+.st-key-slh_cta_primary_sample button:focus-visible{outline:3px solid #0B7285;outline-offset:2px}
 [class*="st-key-slh_cta"] a[data-testid="stPageLink-NavLink"]:focus-visible{outline:3px solid #0B7285;outline-offset:2px}
 </style>
 """
 
 
-_WARN_ICON = (
-    '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="#5C3D00" '
-    'stroke-width="2.4" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"></path>'
-    '<path d="M12 10v5M12 18v.01"></path></svg>'
-)
 _STATUS_ICONS = {
     "pass": '<circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path>',
     "review": '<path d="M12 3 2 21h20L12 3Z"></path><path d="M12 10v5M12 18v.01"></path>',
@@ -404,7 +473,7 @@ _STATUS_ICONS = {
 }
 
 _PLAN_SVG = """
-<svg viewBox="0 0 560 380" role="img" aria-label="{label}" direction="ltr">
+<svg viewBox="0 0 560 380" role="img" aria-label="{label}">
 <defs><pattern id="slh-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#486581" stroke-width="2.5"></line></pattern></defs>
 <rect x="120" y="70" width="320" height="250" fill="#102A43"></rect>
 <g fill="none"><circle cx="280" cy="195" r="150" stroke="#0B7285" stroke-opacity=".35"></circle><circle cx="280" cy="195" r="110" stroke="#0B7285" stroke-opacity=".55"></circle><circle cx="280" cy="195" r="70" stroke="#9BD8DE" stroke-opacity=".6"></circle><circle cx="280" cy="195" r="36" stroke="#9BD8DE" stroke-width="1.5"></circle></g>
@@ -412,18 +481,18 @@ _PLAN_SVG = """
 <rect x="440" y="70" width="12" height="250" fill="url(#slh-hatch)" stroke="#9FB3C8"></rect>
 <rect x="108" y="320" width="344" height="12" fill="url(#slh-hatch)" stroke="#9FB3C8"></rect>
 <rect x="116" y="70" width="4" height="250" fill="#9FB3C8"></rect>
-<rect x="240" y="55" width="80" height="18" fill="#9BD8DE"></rect>
-<rect x="437" y="110" width="18" height="70" fill="#F5F7FA"></rect>
+<g stroke="#5A130C" stroke-width="2"><rect x="240" y="55" width="80" height="18" fill="#F28B82"></rect><path d="M240 55 320 73M240 73 320 55"></path>
+<rect x="437" y="110" width="18" height="70" fill="#F28B82"></rect><path d="M437 110 455 180M437 180 455 110"></path></g>
 <line x1="280" y1="195" x2="438" y2="258" stroke="#F6C343" stroke-width="2.5" stroke-dasharray="7 6"></line>
 <circle cx="446" cy="260" r="11" fill="#F6C343"></circle><circle cx="280" cy="195" r="11" fill="#9BD8DE"></circle>
-<g font-family="ui-monospace, monospace" font-size="13" fill="#F5F7FA" text-anchor="middle">
-<text x="280" y="244">F-18 · 555 MBq</text>
-<text x="280" y="36">N · T = 1</text>
-<text x="280" y="360">S · T = 0.5</text>
-<text x="62" y="200">W · T = 0.025</text>
-<text x="462" y="200" text-anchor="start" font-size="12">E · T = 0.125</text>
-<text x="500" y="290" fill="#F6C343">duct</text>
-<text x="200" y="308" fill="#9FB3C8">4.0 × 3.5 × 3.0 m</text>
+<g font-family="IBM Plex Sans, IBM Plex Sans Arabic, sans-serif" font-size="13" font-weight="600" fill="#F5F7FA" text-anchor="middle" direction="{direction}">
+<text x="280" y="26">{n}</text><text x="280" y="352">{s}</text><text x="506" y="144">{e}</text>
+<text x="56" y="186">{w}</text><text x="506" y="292" fill="#F6C343">{duct}</text>
+</g>
+<g font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12" fill="#9FB3C8" text-anchor="middle" direction="ltr">
+<text x="280" y="44">T = 1</text><text x="280" y="370">T = 0.5</text><text x="506" y="162">T = 0.125</text>
+<text x="56" y="204">T = 0.025</text><text x="280" y="244" font-size="13" fill="#F5F7FA">F-18 · 555 MBq</text>
+<text x="200" y="308">4.0 × 3.5 × 3.0 m</text>
 </g>
 </svg>
 """
@@ -458,31 +527,34 @@ def _hero_html(c: dict, attrs: str) -> str:
     return f"""
     <section class="slh slh-hero slh-grid" {attrs}>
       <div class="slh-eyebrow"><span class="slh-bars" aria-hidden="true"><i style="width:10px;background:#102A43"></i><i style="width:6px;background:#0B7285"></i><i style="width:4px;background:#9BD8DE"></i></span>{escape(c["eyebrow"])}</div>
-      <div id="shieldlab-main" tabindex="-1"></div><h1>{escape(c["h1_a"])}<br><span class="slh-accent">{escape(c["h1_b"])}</span></h1>
+      <div id="shieldlab-main" tabindex="-1"></div><h1>{escape(c["h1_a"])}<br>{escape(c["h1_a2"])}<br><span class="slh-accent">{escape(c["h1_b"])}</span></h1>
       <p class="slh-lede">{escape(c["lede"])}</p>
     </section>
     """
 
 
+def _status_tag(c: dict, status: str) -> str:
+    """Word plus shape: a status is never carried by colour alone."""
+    ink = {"pass": "#14532D", "review": "#7A4F00", "fail": "#8A1C12"}[status]
+    return (f'<span class="slh-tag {status}">{_status_icon(status, ink, 12)}'
+            f'{escape(c["tag_" + status])}</span>')
+
+
 def _window_html(c: dict, attrs: str) -> str:
-    paths = (
-        (c["p_n_wall"], "170 mm"),
-        (c["p_n_window"], "2 mm Pb"),
-        (c["p_e_wall"], "100 mm"),
-        (c["p_e_door"], "2 mm Pb"),
-        None,
-        (c["p_s_wall"], "100 mm"),
-        (c["p_w_wall"], "0 mm"),
-    )
     rows = []
-    for item in paths:
-        if item is None:
-            rows.append(
-                f'<div class="slh-row flag"><span>{_WARN_ICON.format(s=15)}'
-                f'{escape(c["p_e_duct"])}</span>{_num("r 30 mm")}</div>'
-            )
-        else:
-            rows.append(f'<div class="slh-row"><span>{escape(item[0])}</span>{_num(item[1])}</div>')
+    for key, value, status in SAMPLE_PATHS:
+        css = "slh-row flag" if key == "p_e_duct" else f"slh-row {status}"
+        rows.append(
+            f'<div class="{css}"><span>{escape(c[key])}</span>'
+            f'<span class="slh-val">{_num(value)}{_status_tag(c, status)}</span></div>'
+        )
+    reason = escape(c["decision_reason"]).format(
+        lead=_num("2 mm Pb"), window=_num(SAMPLE_OVER_GOAL["window"]),
+        door=_num(SAMPLE_OVER_GOAL["door"]))
+    direction = "rtl" if 'dir="rtl"' in attrs else "ltr"
+    plan = _PLAN_SVG.format(
+        label=escape(c["plan_label"]), direction=direction,
+        **{k: escape(c["plan_" + k]) for k in ("n", "s", "e", "w", "duct")})
     kv = (
         (c["source"], _num("F-18 · 555 MBq")),
         (c["patients"], _num("30")),
@@ -496,11 +568,12 @@ def _window_html(c: dict, attrs: str) -> str:
         <span style="font-size:13px;font-weight:500;color:#52606D">{escape(c["example"])}</span></div>
       <div class="slh-wbody">
         <div class="slh-col"><div class="slh-colh">{escape(c["paths"])}</div>{"".join(rows)}</div>
-        <div class="slh-plan slh-dark">{_PLAN_SVG.format(label=escape(c["plan_label"]))}</div>
+        <div class="slh-plan slh-dark">{plan}</div>
         <div class="slh-col"><div class="slh-colh">{escape(c["decision"])}</div>
-          <div class="slh-state review"><strong>{_WARN_ICON.format(s=20)}{escape(c["review_required"])}</strong>
-          <span style="font-size:14px;line-height:1.5">{escape(c["duct_reason"])}</span></div>
+          <div class="slh-state {SAMPLE_DECISION}"><strong>{_status_icon(SAMPLE_DECISION, "#8A1C12", 20)}{escape(c["st_" + SAMPLE_DECISION])}</strong>
+          <span style="font-size:14px;line-height:1.5">{reason}</span></div>
           {kv_html}
+          <a class="slh-link" href="#slh-sample">{escape(c["open_room"])}&nbsp;<span aria-hidden="true">{"←" if direction == "rtl" else "→"}</span></a>
         </div>
       </div>
     </section>
@@ -598,18 +671,75 @@ def _scope_html(c: dict, attrs: str) -> str:
     cards = "".join(
         f"<div><strong>{escape(title)}</strong>{escape(body)}</div>" for title, body in c["scope"]
     )
-    return f'<section class="slh slh-scope" {attrs}>{cards}</section>'
+    return f'<section class="slh slh-scope" id="slh-scope" {attrs}>{cards}</section>'
 
 
 def _final_html(c: dict, attrs: str) -> str:
     path = "examples/pet_uptake_representative.json"
     body = escape(c["cta_p"]).replace(escape(path), f'<code dir="ltr">{escape(path)}</code>')
     return f"""
-    <section class="slh slh-final" {attrs}>
+    <section class="slh slh-final" id="slh-sample" {attrs}>
       <div><h2>{escape(c["cta_h"])}</h2><p>{body}</p></div>
       <div class="slh-stripes" aria-hidden="true"><i style="flex:3;background:#0B7285"></i><i style="flex:2;background:#3A97A6"></i><i style="flex:1.4;background:#9BD8DE"></i><i style="flex:1;background:#D4EFF2"></i></div>
     </section>
     """
+
+
+DATA_SOURCES_URL = "https://github.com/Abdelaz1z/ShieldLab/blob/main/docs/DATA_SOURCES.md"
+
+
+def _methods_link_html(c: dict, attrs: str) -> str:
+    return (
+        f'<div class="slh" {attrs}><a class="slh-link" href="{DATA_SOURCES_URL}" '
+        f'target="_blank" rel="noopener">{escape(c["methods_link"])}</a></div>'
+    )
+
+
+def _footer_html(c: dict, attrs: str) -> str:
+    return (
+        f'<footer class="slh slh-foot" {attrs}><span><strong>ShieldLab</strong> · '
+        f'{escape(c["footer_tag"])}</span><span>{escape(c["footer_licence"])} · '
+        f'<a href="{DATA_SOURCES_URL}" target="_blank" rel="noopener">{escape(c["footer_refs"])}</a>'
+        f' · <a href="#slh-scope">{escape(c["footer_scope"])}</a></span></footer>'
+    )
+
+
+def load_sample_design():
+    """The sample project, validated exactly as Room Designer validates an upload."""
+    from shieldlab.room.model import RoomDesign
+
+    from .room_editor import _design_load_errors
+
+    design = RoomDesign.from_json(SAMPLE_PROJECT.read_text(encoding="utf-8"))
+    errors = _design_load_errors(design)
+    if errors:
+        raise ValueError("; ".join(errors))
+    return design
+
+
+def _open_sample(c: dict) -> None:
+    try:
+        design = load_sample_design()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        st.error(c["sample_error"].format(error=error))
+        return
+    st.session_state["_pending_design"] = design
+    st.session_state["_pending_design_origin"] = "Sample project (examples/pet_uptake_representative.json)"
+    st.session_state["_pending_mode"] = "Check"
+    st.switch_page(ROOM_PAGE)
+
+
+def _sample_cta_row(c: dict) -> None:
+    sample_col, scratch_col, _ = st.columns([1, 1, 2], gap="small")
+    with sample_col, st.container(key="slh_cta_primary_sample"):
+        if st.button(c["cta_sample"], icon=":material/folder_open:", type="primary",
+                     width="stretch", key="slh_open_sample"):
+            _open_sample(c)
+    with scratch_col, st.container(key="slh_cta_scratch"):
+        try:
+            st.page_link(ROOM_PAGE, label=c["cta_scratch"], icon=":material/add:")
+        except KeyError:
+            pass
 
 
 def _cta_row(c: dict, key: str) -> None:
@@ -664,13 +794,15 @@ def render() -> None:
 
     _html(_section_head(c, attrs, "s3", "s3_h"))
     _html(_methods_html(c, attrs))
+    _html(_methods_link_html(c, attrs))
 
     _html(_bilingual_html(c, attrs))
 
     _html(_section_head(c, attrs, "s5", "s5_h"))
     _html(_scope_html(c, attrs))
     _html(_final_html(c, attrs))
-    _safe_cta_row(c, "final")
+    _sample_cta_row(c)
+    _html(_footer_html(c, attrs))
 
     render_sidebar_footer()
 

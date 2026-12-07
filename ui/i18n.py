@@ -1136,7 +1136,7 @@ def render_language_switcher(*, compact: bool = False) -> None:
     active_language = current_language()
     st.session_state[LANGUAGE_KEY] = active_language
     st.session_state[LANGUAGE_CONTROL_KEY] = active_language
-    compact_labels = {"en": "EN", "ar": "ع"}
+    compact_labels = {"en": "EN", "ar": "العربية"}
     st.segmented_control(
         t("language"),
         SUPPORTED_LANGUAGES,

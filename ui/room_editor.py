@@ -191,9 +191,12 @@ def load_or_create_design() -> RoomDesign:
         pending_origin = st.session_state.pop(
             "_pending_design_origin", "Loaded project file"
         )
+        pending_mode = st.session_state.pop("_pending_mode", None)
         _clear_project_session_state()
         st.session_state.design = pending_design
         st.session_state.design_origin = pending_origin
+        if pending_mode in ("Design", "Check"):
+            st.session_state["mode_radio"] = pending_mode
     if "design" not in st.session_state:
         st.session_state.design = RoomDesign.default()
         st.session_state.design_origin = "Representative starting values"
