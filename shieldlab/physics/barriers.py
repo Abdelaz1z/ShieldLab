@@ -6,8 +6,12 @@ lead). This module computes the combined transmission of a barrier for a given
 beam, the areal weight, and the lead/concrete "equivalent thickness" used to
 communicate the result.
 
-The combined transmission is the product of the per-layer broad-beam factors
-(see transmission.combined_transmission for the rationale and caveat).
+A single-material barrier keeps its own broad-beam transmission. A mixed-material
+barrier is evaluated with the conservative EQUIVALENT-THICKNESS ENVELOPE of
+`multilayer_transmission`: the larger of the product of the per-layer factors and,
+for each constituent material in turn, that material's broad-beam curve at the
+barrier's total equivalent thickness (each layer converted by matching its own
+single-layer transmission, as NCRP 147 converts preshielding into x_pre).
 """
 
 from __future__ import annotations
@@ -89,13 +93,14 @@ class Barrier:
         """Combined transmission B of the whole barrier.
 
         Adjacent same-material layers are fused first so the answer describes the
-        physical wall, not the way it was entered.
+        physical wall, not the way it was entered; a mixed-material barrier then
+        takes the conservative envelope of `multilayer_transmission`.
         """
-        normalised = self.merge_adjacent()
-        return tx.combined_transmission([
-            bm.transmission_of_layer(beam, layer.material, layer.thickness_mm)
-            for layer in normalised.layers
-        ])
+        return self.transmission_details(beam).total
+
+    def transmission_details(self, beam: bm.Beam) -> MultilayerResult:
+        """Total transmission plus the product it was compared with (see below)."""
+        return multilayer_transmission(beam, self.merge_adjacent().layers)
 
     # --- physical descriptors ------------------------------------------------
 
@@ -119,6 +124,79 @@ class Barrier:
         if not self.layers:
             return "(no barrier)"
         return " + ".join(f"{l.thickness_mm:g} mm {l.material}" for l in self.layers)
+
+
+@dataclass(frozen=True)
+class MultilayerResult:
+    """How a barrier's transmission was obtained."""
+    total: float                      # the transmission used
+    product: float                    # product of single-layer broad-beam factors
+    reference: str | None = None      # constituent whose equivalent-thickness curve won
+
+    @property
+    def envelope_factor(self) -> float:
+        """total / product: how much the multilayer treatment added (>= 1)."""
+        return self.total / self.product if self.product > 0 else 1.0
+
+
+def multilayer_transmission(beam: bm.Beam, layers: list[Layer]) -> MultilayerResult:
+    """Conservative transmission of a stack of (already merged) layers.
+
+    The product of separate single-material broad-beam factors restarts every layer
+    on the steep, soft-photon part of its curve. For x rays that part has already been
+    filtered out by the layers in front, so the product UNDER-states the dose: by 1.4x
+    to ~100x against exact spectral attenuation of synthetic 50-150 kVp spectra
+    (tools/validate_multilayer_envelope.py). The envelope keeps the larger of
+
+    * the product, and
+    * for each constituent material r: r's broad-beam curve at the barrier's total
+      equivalent thickness, every layer converted to the thickness of r with the same
+      single-layer transmission. This is how NCRP 147 treats preshielding (x_tot = x +
+      x_pre; Simpkin, AAPM Summer School 2007): the later layers are attenuated on the
+      flatter, hardened part of the curve instead of from its start.
+
+    In that synthetic scan (2,868 cases) the envelope was never more than 0.4% below
+    the exact value (lead with steel at 80 kVp) and at most 9x above it. For gamma
+    rays, whose curves bend the other way (build-up shoulder), every equivalent-
+    thickness term is at most the product, so the product stands; it is conservative
+    against Kalos's two-layer build-up formula and published Monte Carlo multilayer
+    build-up factors (tests/test_multilayer.py). Pure exponential (TVL) data give the
+    product exactly, so megavoltage and TVL-only barriers are unchanged.
+    """
+    return envelope_transmission(
+        [(layer.material, layer.thickness_mm) for layer in layers],
+        lambda material, thickness: bm.transmission_of_layer(beam, material, thickness),
+        lambda material, target: equivalent_thickness_mm(beam, target, material),
+    )
+
+
+def envelope_transmission(layers, single, inverse) -> MultilayerResult:
+    """The envelope of `multilayer_transmission` for any set of single-material curves.
+
+    layers  : sequence of (material, thickness) pairs, already merged.
+    single  : single(material, thickness) -> broad-beam transmission of one layer.
+    inverse : inverse(material, transmission) -> thickness of that material giving it.
+
+    Kept separate from the beam data so the method itself can be validated against
+    exact spectral attenuation with synthetic curves (tests/test_multilayer.py).
+    """
+    singles = [single(material, thickness) for material, thickness in layers]
+    product = tx.combined_transmission(singles)
+    materials = list(dict.fromkeys(material for material, _ in layers))
+    if len(materials) < 2 or product <= 0.0:
+        return MultilayerResult(product, product)
+    best, reference = product, None
+    for reference_material in materials:
+        try:
+            depth = sum(thickness if material == reference_material
+                        else inverse(reference_material, value)
+                        for (material, thickness), value in zip(layers, singles))
+            candidate = single(reference_material, depth)
+        except (ValueError, OverflowError):
+            continue                     # this constituent cannot serve as the reference
+        if math.isfinite(candidate) and candidate > best:
+            best, reference = candidate, reference_material
+    return MultilayerResult(min(best, 1.0), product, reference)
 
 
 def equivalent_thickness_mm(beam: bm.Beam, B_target: float, material: str) -> float:

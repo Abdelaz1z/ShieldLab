@@ -246,20 +246,14 @@ def hvl_to_tvl(hvl_mm: float) -> float:
 # ---------------------------------------------------------------------------
 
 def combined_transmission(layer_transmissions: list) -> float:
-    """Combine per-layer transmission factors into one overall factor.
+    """PRODUCT of per-layer transmission factors, B_1 * B_2 * ... * B_n.
 
-    Standard engineering approximation: the layers act in series, so the total
-    transmission is the PRODUCT of the individual broad-beam transmissions.
-
-        B_total = B_1 * B_2 * ... * B_n
-
-    Separate Archer fits can under-predict transmission even for a split slab.
-    Barrier.merge_adjacent removes zero-thickness inserts and fuses neighbouring
-    same-material courses before this operation. Mixed materials still lack
-    spectral and inter-layer scatter transport; no universal error bound is
-    established, so the solver requires model review. Multiplication is exact
-    algebraically for pure exponential TVL models, which does not independently
-    validate a physical mixed-material barrier.
+    Only one term of the barrier result: barriers.multilayer_transmission keeps the
+    larger of this product and an equivalent-thickness envelope, because the product
+    restarts each layer on its fresh-beam curve and under-states x-ray transmission
+    through mixed materials (beam hardening). Barrier.merge_adjacent removes
+    zero-thickness inserts and fuses neighbouring same-material courses first.
+    Multiplication is exact for pure exponential (TVL) models.
     """
     total = 1.0
     for b in layer_transmissions:

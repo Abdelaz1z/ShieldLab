@@ -118,3 +118,48 @@ narrow-beam estimate at every thickness tested.
 
 Validation tests: `tests/test_steel_radionuclide.py` (re-derives the curve with the
 runtime code; the numbers above are in `tests/data/steel_tvl_validation.json`).
+
+## Mixed-material barriers — `barriers.multilayer_transmission`
+
+No new data file: the method recombines the single-material curves already in the
+repository. Sources for the method and for its validation:
+
+| Source | What was used |
+|---|---|
+| D. J. Simpkin, *Radiation Shielding of Diagnostic X-ray Facilities*, AAPM Summer School 2007 (www.aapm.org/meetings/07ss/documents/simpkinradiationshielding.pdf) | Preshielding as a pseudo-barrier whose equivalent thickness x_pre gives the same transmission (x_tot = x + x_pre), as in NCRP 147 §4; the large-x slope of a broad-beam curve as the "hard" HVL. |
+| T. Sandev, *Monte Carlo simulation of buildup factors for single and multi-layer shields by using PENELOPE code*, Proc. 2nd Conf. Medical Physics & Biomedical Engineering, Skopje 2008 (INIS record 61fvm-gfc14) | Table 1 (point isotropic, 3 MeV, exposure) and Table 2 (pencil beam, 1 MeV, absorbed dose) multilayer build-up factors for lead/iron/water; eq. 7 (Kalos, Z1 > Z2). |
+| M. Lištjak et al., *Buildup factors for multilayer shieldings in deterministic methods and their comparison with Monte Carlo* (OSTI/ETDE 21176429) | Context: Broder's rule deviates by > 55 %, Harima–Nishiwaki by < 9 %; infinite-medium single-material build-up is conservative. |
+| xraydb (Elam, Ravel & Sieber) elemental μ/ρ; NIST air μen/ρ (NISTIR 5632, Table 4) | Synthetic x-ray spectra for the method check below. |
+
+**Method.** For a barrier with more than one material, the transmission is the larger
+of (a) the product of the single-layer broad-beam factors and (b) for each constituent
+r, r's broad-beam curve at the barrier's total thickness expressed in r (each other
+layer converted to the thickness of r giving the same single-layer transmission). Term
+(b) is NCRP 147's preshielding construction applied to every layer. The result is
+never below the product, so every mixed-barrier dose is the same or higher than before.
+
+**Validation.**
+
+* X rays — `tools/validate_multilayer_envelope.py` computes exact narrow-beam
+  attenuation of Kramers spectra (50–150 kVp, 2.5 mm Al, air-kerma weighted) through
+  two materials out of lead, concrete, gypsum, steel and plate glass (2,868 cases):
+
+  | Quantity | Min | Max |
+  |---|---|---|
+  | product / exact | 0.0104 | 0.734 |
+  | envelope / exact | 0.996 | 9.09 |
+
+  The product was below the exact value in every case (it ignores beam hardening).
+  The envelope was at most 0.4 % below it (2 mm lead + 1 mm steel at 80 kVp). This is
+  a check of the spectral-hardening method only; it contains no inter-layer scatter.
+* Gamma rays — the product of single-layer build-up factors is never below Kalos's
+  formula evaluated with the ANS-6.4.3 G-P factors (lead in front of water, concrete
+  or iron, 0.5–15 MeV, 0.5–10 + 0.5–20 mfp: 1,638 cases, minimum ratio 1.017), and it
+  is above every PENELOPE multilayer value in Sandev's Tables 1–2 (by 10–55 %). Our
+  own G-P lead × water product at 3 MeV, 1 + 1 mfp is 2.34 against 2.00 (MC).
+  For gamma curves the envelope therefore equals the product.
+
+**Not done.** The method is not validated against measurement or transport for
+scatter between layers of different materials, so a mixed barrier still asks for
+qualified review (`solver.model_review_reasons`); the result is reported with the
+envelope factor (`Evaluation.notes`). Tests: `tests/test_multilayer.py`.
