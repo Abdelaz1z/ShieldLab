@@ -16,6 +16,10 @@ enableCORS = true
 
 enableXsrfProtection = true
 
+# Serves static/ at app/static/ (the self-hosted IBM Plex fonts below).
+
+enableStaticServing = true
+
 
 
 [browser]
@@ -36,5 +40,108 @@ secondaryBackgroundColor = "#FFFFFF"
 
 textColor = "#102A43"
 
-font = "sans-serif"
+# IBM Plex (SIL OFL 1.1, static/fonts/OFL-*.txt), self-hosted so the app makes no
+# third-party font request and renders the same in an offline hospital network.
+# Plex Sans carries Latin; Arabic text falls through to Plex Sans Arabic.
 
+font = "IBM Plex Sans, IBM Plex Sans Arabic, sans-serif"
+
+headingFont = "IBM Plex Sans, IBM Plex Sans Arabic, sans-serif"
+
+codeFont = "IBM Plex Mono, monospace"
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans"
+
+url = "app/static/fonts/ibm-plex-sans-latin-400-normal.woff2"
+
+weight = 400
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans"
+
+url = "app/static/fonts/ibm-plex-sans-latin-500-normal.woff2"
+
+weight = 500
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans"
+
+url = "app/static/fonts/ibm-plex-sans-latin-600-normal.woff2"
+
+weight = 600
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans"
+
+url = "app/static/fonts/ibm-plex-sans-latin-700-normal.woff2"
+
+weight = 700
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans Arabic"
+
+url = "app/static/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2"
+
+weight = 400
+
+unicodeRange = "U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC"
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans Arabic"
+
+url = "app/static/fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2"
+
+weight = 500
+
+unicodeRange = "U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC"
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans Arabic"
+
+url = "app/static/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2"
+
+weight = 600
+
+unicodeRange = "U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC"
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Sans Arabic"
+
+url = "app/static/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2"
+
+weight = 700
+
+unicodeRange = "U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC"
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Mono"
+
+url = "app/static/fonts/ibm-plex-mono-latin-400-normal.woff2"
+
+weight = 400
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Mono"
+
+url = "app/static/fonts/ibm-plex-mono-latin-500-normal.woff2"
+
+weight = 500
+
+[[theme.fontFaces]]
+
+family = "IBM Plex Mono"
+
+url = "app/static/fonts/ibm-plex-mono-latin-600-normal.woff2"
+
+weight = 600

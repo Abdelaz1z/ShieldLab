@@ -111,13 +111,15 @@ def _model_wall(layers, materials: dict) -> Optional[_ModelWall]:
 
 
 def usable_wall_materials(isotope: str) -> List[str]:
-    """Materials with a MEASURED broad-beam dataset for this isotope's gamma.
+    """Materials with a referenced broad-beam dataset for this isotope's gamma.
 
     The probe used to accept any material that returned a number, which let steel
-    through on the generic mu/rho model: no radionuclide in radionuclides.json has a
-    steel TVL, so a steel wall was quietly evaluated narrow-beam and its transmitted
-    dose came out optimistic by the missing build-up factor. A room barrier drives a
-    pass/fail verdict, so only tabulated broad-beam data is admitted here.
+    through on the generic mu/rho model while no radionuclide had a steel dataset, so
+    a steel wall was quietly evaluated narrow-beam and its transmitted dose came out
+    optimistic by the missing build-up factor. A room barrier drives a pass/fail
+    verdict, so only broad-beam data (PATH_BROAD) is admitted here. Steel now has
+    derived, cross-validated broad-beam fits for every radionuclide (see
+    radionuclides.json `_steel_note`).
     """
     beam = bm.Beam(kind=bm.KIND_RADIONUCLIDE, nuclide=isotope)
     return [

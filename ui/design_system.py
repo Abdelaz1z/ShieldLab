@@ -23,7 +23,22 @@ _STYLES = r"""
   --sl-surface: #FFFFFF;
   --sl-surface-muted: #EAF0F5;
   --sl-ink: #102A43;
-  --sl-ink-soft: #3E566B;
+  --sl-ink-soft: #334E68;
+  /* Home v2 palette (docs/design/HomeV2.dc.html). Lines are decorative dividers
+     only; form-control borders keep --sl-border, which meets 3:1 on white. */
+  --sl-line: #D9E2EC;
+  --sl-line-soft: #EEF1F4;
+  --sl-grid-line: #E1E8EF;
+  --sl-paper: #F5F7FA;
+  --sl-night: #0B1F33;
+  --sl-night-line: #16304A;
+  --sl-muted: #52606D;
+  --sl-slate: #486581;
+  --sl-mist: #BCCCDC;
+  --sl-haze: #9FB3C8;
+  --sl-flag-bg: #FFF4D6;
+  --sl-flag-ink: #5C3D00;
+  --sl-flag-border: #B7791F;
   --sl-border: #C4D1DC;
   --sl-border-strong: #879CAB;
   --sl-navy: #102A43;
@@ -52,13 +67,17 @@ _STYLES = r"""
   --sl-sidebar-accent: #91cbd1;
   --sl-sidebar-panel: #0d2a3b;
   --sl-sidebar-border: #456273;
-  --sl-font-sans: "Segoe UI Variable", "Segoe UI", Tahoma, Arial, sans-serif;
-  --sl-font-arabic: "Segoe UI", Tahoma, Arial, sans-serif;
+  /* IBM Plex, self-hosted from static/fonts (see .streamlit/config.toml). Plex Sans
+     has no Arabic glyphs, so Arabic runs fall through to Plex Sans Arabic. */
+  --sl-font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", "Segoe UI Variable", "Segoe UI",
+                  Tahoma, Arial, sans-serif;
+  --sl-font-arabic: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, Arial,
+                    sans-serif;
   /* Quantities in this product span twenty-four orders of magnitude. In a
      proportional face 4.08e-24 and 4.08e-04 are nearly the same shape, which is a
      twenty-decade misread; every figure is set in this face with tabular figures
      so digits align in a column and the exponent stays legible. */
-  --sl-font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas,
+  --sl-font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas,
                   "Liberation Mono", Menlo, monospace;
   --sl-text-xs: 12px;
   --sl-text-sm: 14px;

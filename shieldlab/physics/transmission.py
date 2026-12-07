@@ -20,7 +20,8 @@ Three models are provided, matching the three kinds of data we have:
 
   3. mu + buildup  -- generic mono-energetic photons through ANY material, using
                       NIST mass attenuation coefficients (mu/rho) with a buildup
-                      factor B_up:  T = B_up * exp(-(mu/rho)*rho*x).
+                      factor B_up:  T = B_up * exp(-(mu/rho)*rho*x). The ANS-6.4.3
+                      G-P build-up factors live in buildup.py.
 
 The functions are deliberately small and pure (no I/O) so they are easy to test
 and to read. The data they consume comes from shieldlab.data via data_loader.
@@ -182,10 +183,11 @@ def mu_buildup_transmission(x_mm: float, mu_rho_cm2_g: float, density_kg_m3: flo
     WITH buildup=1.0 THIS IS NARROW-BEAM. It counts photons removed from the beam
     but not those scattered back into it, so it under-predicts the dose behind a
     thick barrier -- by roughly an order of magnitude at the optical depths a real
-    barrier reaches. No material in materials.json currently ships a build-up table,
-    so every call here is narrow-beam; `beams.data_path` reports those materials as
-    PATH_NARROW and the UI labels them. An exact-energy `buildup_tables` entry
-    supplies a correction, still requiring independent model review.
+    barrier reaches. Lead, steel, concrete and water use the ANS-6.4.3 point kernel
+    instead (`buildup.layer_transmission`, reported as PATH_BUILDUP); the other
+    materials have no ANS-6.4.3 medium and stay narrow-beam (PATH_NARROW), which the
+    UI labels. An exact-energy `buildup_tables` entry supplies a correction, still
+    requiring independent model review.
     """
     if not math.isfinite(buildup) or buildup < 1:
         raise ValueError("Build-up factor must be finite and at least one.")
@@ -244,20 +246,14 @@ def hvl_to_tvl(hvl_mm: float) -> float:
 # ---------------------------------------------------------------------------
 
 def combined_transmission(layer_transmissions: list) -> float:
-    """Combine per-layer transmission factors into one overall factor.
+    """PRODUCT of per-layer transmission factors, B_1 * B_2 * ... * B_n.
 
-    Standard engineering approximation: the layers act in series, so the total
-    transmission is the PRODUCT of the individual broad-beam transmissions.
-
-        B_total = B_1 * B_2 * ... * B_n
-
-    Separate Archer fits can under-predict transmission even for a split slab.
-    Barrier.merge_adjacent removes zero-thickness inserts and fuses neighbouring
-    same-material courses before this operation. Mixed materials still lack
-    spectral and inter-layer scatter transport; no universal error bound is
-    established, so the solver requires model review. Multiplication is exact
-    algebraically for pure exponential TVL models, which does not independently
-    validate a physical mixed-material barrier.
+    Only one term of the barrier result: barriers.multilayer_transmission keeps the
+    larger of this product and an equivalent-thickness envelope, because the product
+    restarts each layer on its fresh-beam curve and under-states x-ray transmission
+    through mixed materials (beam hardening). Barrier.merge_adjacent removes
+    zero-thickness inserts and fuses neighbouring same-material courses first.
+    Multiplication is exact for pure exponential (TVL) models.
     """
     total = 1.0
     for b in layer_transmissions:

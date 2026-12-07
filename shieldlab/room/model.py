@@ -13,7 +13,7 @@ opening sizes, MBq for activity, minutes for residence time.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, fields
 from typing import List, Optional
 
 # Wall identifiers, top view: origin at the SW corner, +x = East, +y = North.
@@ -122,6 +122,21 @@ class Wall:
         return first + self.back_layers()
 
 
+def _floats(cls, values: dict) -> dict:
+    """JSON writes 555.0 as 555; give float-typed fields a float back.
+
+    The editor's number inputs reject a mix of int and float arguments, so a project
+    file with whole numbers (examples/pet_uptake_representative.json among them)
+    would otherwise load but crash the Room Designer.
+    """
+    float_fields = {f.name for f in fields(cls) if "float" in str(f.type)}
+    return {
+        key: float(value) if key in float_fields and isinstance(value, int)
+        and not isinstance(value, bool) else value
+        for key, value in values.items()
+    }
+
+
 @dataclass
 class RoomDesign:
     """A complete room design — the single object the UI, engines and report share."""
@@ -155,14 +170,14 @@ class RoomDesign:
     @staticmethod
     def from_json(text: str) -> "RoomDesign":
         d = json.loads(text)
-        room = Room(**d.get("room", {}))
-        source = Source(**d.get("source", {}))
+        room = Room(**_floats(Room, d.get("room", {})))
+        source = Source(**_floats(Source, d.get("source", {})))
         walls = []
         for wd in d.get("walls", []):
-            adj = AdjacentArea(**wd.get("adjacent", {}))
-            ops = [Opening(**o) for o in wd.get("openings", [])]
+            adj = AdjacentArea(**_floats(AdjacentArea, wd.get("adjacent", {})))
+            ops = [Opening(**_floats(Opening, o)) for o in wd.get("openings", [])]
             wd2 = {k: v for k, v in wd.items() if k not in ("adjacent", "openings")}
-            walls.append(Wall(adjacent=adj, openings=ops, **wd2))
+            walls.append(Wall(adjacent=adj, openings=ops, **_floats(Wall, wd2)))
         return RoomDesign(
             room=room, source=source, walls=walls,
             framework=d.get("framework", "NCRP"),

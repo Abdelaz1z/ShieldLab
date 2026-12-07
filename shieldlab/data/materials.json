@@ -51,7 +51,9 @@
         0.04234,
         0.04272,
         0.04972
-      ]
+      ],
+      "buildup_medium": "lead",
+      "buildup_medium_note": "Same element."
     },
     "concrete": {
       "label": "Ordinary (Portland) concrete",
@@ -78,7 +80,9 @@
         0.03701,
         0.02908,
         0.02278
-      ]
+      ],
+      "buildup_medium": "concrete",
+      "buildup_medium_note": "ANS-6.4.3 'NBS concrete' (NUREG/CR-5740 Table 6). Build-up in mfp units depends on composition only weakly; this material's own mu/rho sets the depth."
     },
     "barite_concrete": {
       "absorption_edges_MeV": [0.0374406],
@@ -156,7 +160,9 @@
         0.03621,
         0.03146,
         0.02994
-      ]
+      ],
+      "buildup_medium": "iron",
+      "buildup_medium_note": "Carbon steel is ~98 % iron by mass; build-up of iron (Z=26)."
     },
     "gypsum": {
       "label": "Gypsum wallboard (CaSO4*2H2O)",
@@ -417,7 +423,9 @@
         0.03969,
         0.03031,
         0.02219
-      ]
+      ],
+      "buildup_medium": "water",
+      "buildup_medium_note": "Same compound."
     }
   }
 }

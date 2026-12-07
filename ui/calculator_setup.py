@@ -237,17 +237,24 @@ def _drop_unavailable_selections(material_names: list[str]) -> None:
             layer["material"] = material_names[0]
 
 
+def _material_label(material: str, narrow_beam: set[str], point_kernel: set[str]) -> str:
+    if material in narrow_beam:
+        return f"{term(material)} · {t('narrow_beam_label')}"
+    if material in point_kernel:
+        return f"{term(material)} · {t('point_kernel_label')}"
+    return term(material)
+
+
 def _layer_row(layer: dict, layer_index: int, material_names: list[str],
-               narrow_beam: set[str] | None = None) -> str | None:
+               narrow_beam: set[str] | None = None,
+               point_kernel: set[str] | None = None) -> str | None:
     layer_id = layer["_id"]
     narrow_beam = narrow_beam or set()
+    point_kernel = point_kernel or set()
     st.markdown(f"**{t('layer', number=layer_index + 1)}**")
-    material_col, thickness_col, action_col = st.columns([2.4, 1.55, 0.85])
+    material_col, thickness_col, action_col = st.columns([2.0, 1.8, 1.1])
     material_labels = {
-        material: (
-            f"{term(material)} · {t('narrow_beam_label')}"
-            if material in narrow_beam else term(material)
-        )
+        material: _material_label(material, narrow_beam, point_kernel)
         for material in material_names
     }
     layer["material"] = material_col.selectbox(
@@ -304,12 +311,14 @@ def barrier_builder(source=None) -> ba.Barrier:
     beam_list = [component.beam for component in source.components] if source else []
     material_names = bm.available_materials_for(beam_list)
     narrow_beam = set(bm.narrow_beam_materials_for(beam_list))
+    point_kernel = set(bm.point_kernel_materials_for(beam_list))
     if not material_names:                      # no data at all: fall back to the full list
         material_names = list(dl.materials()["materials"].keys())
         narrow_beam = set()
+        point_kernel = set()
     _drop_unavailable_selections(material_names)
     removal_candidates = [
-        _layer_row(layer, layer_index, material_names, narrow_beam)
+        _layer_row(layer, layer_index, material_names, narrow_beam, point_kernel)
         for layer_index, layer in enumerate(st.session_state.layers)
     ]
     removal_id = next(
@@ -344,4 +353,12 @@ def barrier_builder(source=None) -> ba.Barrier:
             materials="، ".join(dict.fromkeys(term(m) for m in selected_narrow))
             if is_arabic() else ", ".join(dict.fromkeys(term(m) for m in selected_narrow)),
         ))
+    selected_kernel = [
+        layer["material"] for layer in st.session_state.layers
+        if layer["material"] in point_kernel and layer["thickness"] > 0
+    ]
+    if selected_kernel:
+        separator = "، " if is_arabic() else ", "
+        st.info(t("point_kernel_notice",
+                  materials=separator.join(dict.fromkeys(term(m) for m in selected_kernel))))
     return barrier

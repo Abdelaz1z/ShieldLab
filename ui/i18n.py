@@ -31,6 +31,7 @@ _ENGLISH = {
     "barrier_assessment": "Barrier Assessment",
     "room_designer": "Room Designer",
     "draw_survey": "Draw & Survey",
+    "home": "Home",
     "pass": "Pass",
     "fail": "Fail",
     "review_required": "Review Required",
@@ -91,6 +92,8 @@ _ENGLISH = {
     "areal_load": "Areal load",
     "narrow_beam_label": "narrow-beam",
     "narrow_beam_notice": "Narrow-beam estimate — {materials}. No measured broad-beam dataset covers this material at this energy. The generic μ/ρ model omits scattered contributions; a mean-energy approximation does not establish a guaranteed dose bound. Model review is required before design use.",
+    "point_kernel_label": "point-kernel",
+    "point_kernel_notice": "Point-kernel estimate — {materials}. No measured broad-beam dataset covers this material at this energy, so ShieldLab uses μ/ρ with the ANS-6.4.3 exposure build-up factors (NUREG/CR-5740) at one representative energy. Scattered photons are included, but one energy does not represent the whole spectrum. Model review is required before design use.",
     "barrier_not_evaluated": "Barrier could not be evaluated",
     "barrier_not_evaluated_help": "No transmission data reaches this combination of beam and material: {reason} Choose a different material for that layer, or add the missing data to shieldlab/data/materials.json.",
     "layers_merged": "Adjacent layers of the same material were combined before evaluation ({detail}). Broad-beam transmission is not multiplicative, so this keeps the verdict independent of how the build-up was split.",
@@ -184,7 +187,7 @@ _ENGLISH = {
     "scope_photons": "**Photons only.** LINAC energies above 10 MV require photoneutron and capture-gamma assessment.",
     "scope_streaming": "**Complex streaming and unresolved geometry.** Detailed Monte-Carlo assessment is required for paths marked “needs MC,” intervals withdrawn, unsafe geometry bias, or otherwise unresolved. A conservative analytical out-of-domain fallback remains usable when the evidence table identifies it explicitly.",
     "scope_construction": "**Construction and structure.** Material loads, joints, penetrations, workmanship, and local supplier data require engineering review.",
-    "assumption_multilayer": "Zero-thickness layers are removed before adjacent same-material layers are merged. Mixed-material transmission is an unvalidated product of homogeneous fits; no universal conservative bound is established, so it requires model review.",
+    "assumption_multilayer": "Zero-thickness layers are removed before adjacent same-material layers are merged. A mixed-material barrier takes the larger of the product of single-material transmissions and an equivalent-thickness envelope (each layer converted to every constituent material in turn, as NCRP 147 treats preshielding), which accounts for the beam hardening the product ignores. Inter-layer scatter is not validated by measurement, so mixed barriers still require model review.",
     "assumption_ct": "CT uses NCRP 147 head/body DLP normalization; replace defaults with scanner-specific survey data when available.",
     "assumption_archer": "Mammography and angiography Archer parameters carry higher source uncertainty and require reference verification.",
     "workspace_capability_body": "The **Barrier Assessment** workspace evaluates a single solid barrier and does not model three-dimensional openings. The **Room Designer** evaluates supported doors, windows, ducts, and maze paths with the geometry-aware surrogate where the model is available and in domain; it visibly falls back or requests detailed MC otherwise.",
@@ -456,6 +459,7 @@ _ARABIC = {
     "barrier_assessment": "تقييم الحاجز",
     "room_designer": "مصمم غرفة التدريع",
     "draw_survey": "ارسم الغرفة واحسب المسح",
+    "home": "الرئيسية",
     "pass": "مستوفٍ",
     "fail": "غير مستوفٍ",
     "review_required": "المراجعة مطلوبة",
@@ -516,6 +520,8 @@ _ARABIC = {
     "areal_load": "الحمل السطحي",
     "narrow_beam_label": "حزمة ضيقة",
     "narrow_beam_notice": "تقدير بحزمة ضيقة — {materials}. لا تغطي بيانات حزمة عريضة مقاسة هذه المادة عند هذه الطاقة. نموذج μ/ρ العام يهمل مساهمات التشتت، وتقريب متوسط الطاقة لا يثبت حدًا مضمونًا للجرعة. تلزم مراجعة النموذج قبل الاستخدام في التصميم.",
+    "point_kernel_label": "نواة نقطية",
+    "point_kernel_notice": "تقدير بطريقة النواة النقطية — {materials}. لا تغطي بيانات حزمة عريضة مقاسة هذه المادة عند هذه الطاقة، لذلك يستخدم ShieldLab معامل التوهين μ/ρ مع معاملات التراكم للتعرض من ANS-6.4.3 (NUREG/CR-5740) عند طاقة تمثيلية واحدة. الفوتونات المتشتتة محسوبة، لكن طاقة واحدة لا تمثل الطيف كله. تلزم مراجعة النموذج قبل الاستخدام في التصميم.",
     "barrier_not_evaluated": "تعذّر تقييم الحاجز",
     "barrier_not_evaluated_help": "لا تصل أي بيانات نفاذية إلى هذا التركيب من الحزمة والمادة: {reason} اختر مادة أخرى لتلك الطبقة، أو أضف البيانات الناقصة إلى shieldlab/data/materials.json.",
     "layers_merged": "دُمجت الطبقات المتجاورة من المادة نفسها قبل التقييم ({detail}). نفاذية الحزمة العريضة ليست ضربية، وهذا يجعل الحكم مستقلًا عن طريقة تقسيم التكوين.",
@@ -609,7 +615,7 @@ _ARABIC = {
     "scope_photons": "**الفوتونات فقط.** تتطلب طاقات LINAC الأعلى من 10 MV تقييم الفوتونات النيوترونية وأشعة غاما الناتجة عن الالتقاط.",
     "scope_streaming": "**مسارات التسرب المعقدة والهندسة غير المحسومة.** يلزم تقييم تفصيلي بمونت كارلو للمسارات الموسومة «تحتاج MC»، أو عند سحب نطاقات عدم اليقين، أو وجود انحياز هندسي غير آمن، أو بقاء المسار غير محسوم. يظل الرجوع التحليلي المحافظ خارج النطاق صالحًا عندما يوضحه جدول الأدلة صراحةً.",
     "scope_construction": "**التنفيذ والإنشاء.** تتطلب أحمال المواد والوصلات والاختراقات وجودة التنفيذ وبيانات المورد المحلي مراجعة هندسية.",
-    "assumption_multilayer": "تُحذف الطبقات ذات السمك صفر قبل دمج الطبقات المتجاورة من المادة نفسها. نفاذية المواد المختلطة تقريب غير متحقق منه بضرب ملاءمات مواد متجانسة؛ لا يوجد حد محافظ مثبت لكل الحالات، ولذلك تتطلب النتيجة مراجعة النموذج.",
+    "assumption_multilayer": "تُحذف الطبقات ذات السمك صفر قبل دمج الطبقات المتجاورة من المادة نفسها. يُقيَّم الحاجز متعدد المواد بالقيمة الأكبر بين حاصل ضرب نفاذيات المواد المنفردة وغلاف السمك المكافئ (تحويل كل طبقة إلى كل مادة من مكونات الحاجز بالتناوب، كما يعامل NCRP 147 التدريع المسبق)، وهو ما يأخذ في الحسبان تصلب الحزمة الذي يتجاهله حاصل الضرب. التشتت بين الطبقات غير متحقق منه بالقياس، لذلك تظل الحواجز متعددة المواد بحاجة إلى مراجعة النموذج.",
     "assumption_ct": "يستخدم CT تطبيع DLP للرأس والجسم وفق NCRP 147؛ استبدل القيم الافتراضية ببيانات مسح الجهاز عند توافرها.",
     "assumption_archer": "تحمل معاملات Archer لتصوير الثدي والأوعية عدم يقين أعلى في المصدر، وتستلزم التحقق من المرجع.",
     "workspace_capability_body": "تقيّم مساحة **تقييم الحاجز** حاجزًا مصمتًا واحدًا ولا تمثل الفتحات ثلاثية الأبعاد. يقيّم **مصمم الغرفة** الأبواب والنوافذ ومجاري الهواء ومسارات المتاهة المدعومة باستخدام النموذج البديل الهندسي عندما يكون متاحًا وداخل نطاقه؛ وإلا يعرض الرجوع البديل أو يطلب تقييمًا تفصيليًا بمونت كارلو بوضوح.",
@@ -983,6 +989,9 @@ _ARABIC_TERMS = {
     "Current project values": "قيم المشروع الحالية",
     "Representative starting values": "قيم ابتدائية تمثيلية",
     "Loaded project file": "ملف مشروع محمّل",
+    "Sample project (examples/pet_uptake_representative.json)": (
+        "المشروع النموذجي (examples/pet_uptake_representative.json)"
+    ),
 }
 
 
@@ -1130,7 +1139,7 @@ def render_language_switcher(*, compact: bool = False) -> None:
     active_language = current_language()
     st.session_state[LANGUAGE_KEY] = active_language
     st.session_state[LANGUAGE_CONTROL_KEY] = active_language
-    compact_labels = {"en": "EN", "ar": "ع"}
+    compact_labels = {"en": "EN", "ar": "العربية"}
     st.segmented_control(
         t("language"),
         SUPPORTED_LANGUAGES,

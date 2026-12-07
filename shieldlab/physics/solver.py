@@ -55,13 +55,22 @@ def model_review_reasons(source: src.SourceTerm, barrier: ba.Barrier) -> list[st
     reasons = list(source.review_reasons)
     layers = barrier.merge_adjacent().layers
     if len(layers) > 1:
-        reasons.append("Mixed-material transmission is unvalidated; the product "
-                       "is not a demonstrated conservative bound.")
+        reasons.append("Mixed-material barrier: evaluated with the conservative "
+                       "equivalent-thickness envelope, which is not validated against "
+                       "measurement or transport for inter-layer scatter in this "
+                       "combination.")
     uncertain = sorted({layer.material for layer in layers
                         if any(bm.data_path(c.beam, layer.material) != bm.PATH_BROAD
                                for c in source.components)})
     if uncertain:
         reasons.append("No measured broad-beam model for: " + ", ".join(uncertain))
+    buildup_notes = sorted({note for layer in layers for c in source.components
+                            for note in bm.buildup_notes(c.beam, layer.material,
+                                                         layer.thickness_mm)})
+    reasons.extend("ANS-6.4.3 point kernel: " + note for note in buildup_notes)
+    reasons.extend(sorted({note for layer in layers for c in source.components
+                           for note in bm.radionuclide_review_notes(
+                               c.beam, layer.material, layer.thickness_mm)}))
     return reasons
 
 
@@ -78,10 +87,16 @@ def evaluate(source: src.SourceTerm, barrier: ba.Barrier,
     secondary_names = {"scatter", "leakage", "secondary"}
     transmitted_secondary = 0.0
 
+    envelope_notes = []
     for c in source.components:
-        B = barrier.transmission(c.beam)
+        details = barrier.transmission_details(c.beam)
+        B = details.total
         transmitted = c.unshielded * B
         comp_results.append(ComponentResult(c.name, c.unshielded, B, transmitted, c.detail))
+        if details.reference is not None:
+            envelope_notes.append(
+                f"{c.name}: multilayer envelope {details.envelope_factor:.3g}x the single-layer "
+                f"product (equivalent thickness of {details.reference}; beam hardening)")
         if c.name in secondary_names or c.name.startswith("scatter ("):
             transmitted_secondary += transmitted
 
@@ -113,7 +128,7 @@ def evaluate(source: src.SourceTerm, barrier: ba.Barrier,
         barrier_description=barrier.describe(),
         areal_density_kg_m2=barrier.areal_density_kg_m2(),
         equivalents=equivalents,
-        notes=list(source.notes) + review_reasons,
+        notes=list(source.notes) + envelope_notes + review_reasons,
     )
     return ev
 
