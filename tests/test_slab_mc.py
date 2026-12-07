@@ -128,9 +128,22 @@ def test_committed_benchmark_agrees_with_ans_643():
             assert abs(r["ratio"] - 1.0) <= 0.10, r
 
 
-def test_committed_study_envelope_covers_every_x_ray_case():
+def test_committed_study_envelope_is_within_5_percent_of_transport_for_x_rays():
+    """The envelope is not strictly conservative for x rays: with lead in front of
+    gypsum or steel it is up to 4.1 % below the slab MC (60-150 kVp, ~10 s.e.).
+    Every other order and pair is at or above transport. Pin both facts."""
     rows = [r for r in _part("study") if r["kind"] == "xray"]
     assert len(rows) >= 200
+    for r in rows:
+        assert r["envelope_over_mc"] >= 0.95, r
+        if r["envelope"] < r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]):
+            assert r["layers"][0][0] == "lead", r
+            assert r["layers"][1][0] in ("gypsum", "steel"), r
+
+
+def test_committed_study_envelope_covers_every_gamma_case():
+    rows = [r for r in _part("study") if r["kind"] == "gamma"]
+    assert len(rows) >= 100
     for r in rows:
         assert r["envelope"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
 
@@ -141,11 +154,12 @@ def test_committed_study_product_understates_x_rays():
     assert min(r["product_over_mc"] for r in rows) < 0.8
 
 
-def test_committed_study_product_covers_every_gamma_case():
+def test_committed_study_product_of_broad_beam_curves_understates_gammas_too():
+    """Multiplying single-layer broad-beam transmissions counts build-up once per
+    layer and loses the cross-material part: lead 12 mm + concrete 200 mm for Lu-177
+    is 0.52 of transport."""
     rows = [r for r in _part("study") if r["kind"] == "gamma"]
-    assert len(rows) >= 100
-    for r in rows:
-        assert r["product"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
+    assert min(r["product_over_mc"] for r in rows) < 0.8
 
 
 def test_committed_study_statistics_are_tight():

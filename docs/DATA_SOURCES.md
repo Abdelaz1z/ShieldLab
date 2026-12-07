@@ -159,7 +159,58 @@ never below the product, so every mixed-barrier dose is the same or higher than 
   own G-P lead × water product at 3 MeV, 1 + 1 mfp is 2.34 against 2.00 (MC).
   For gamma curves the envelope therefore equals the product.
 
-**Not done.** The method is not validated against measurement or transport for
-scatter between layers of different materials, so a mixed barrier still asks for
-qualified review (`solver.model_review_reasons`); the result is reported with the
-envelope factor (`Evaluation.notes`). Tests: `tests/test_multilayer.py`.
+**Transport check.** The combination rule was checked against the slab Monte Carlo
+below (460 two-layer cases): conservative for gammas and for most x-ray barriers, but up
+to 4.1 % non-conservative for x rays through lead followed by gypsum or steel. It is not
+validated against measurement, so a mixed barrier still asks for qualified review
+(`solver.model_review_reasons`); the result is reported with the envelope factor
+(`Evaluation.notes`). Tests: `tests/test_multilayer.py`, `tests/test_slab_mc.py`.
+
+## Monte Carlo check of mixed barriers — `multilayer_mc.json`
+
+Engine `shieldlab/physics/slab_mc.py`, generator `tools/mc_mixed_barriers.py`. The app never runs it;
+the results file and `tests/test_slab_mc.py` record what it found.
+
+| Source | What was used |
+|---|---|
+| `shieldlab/data/transport_tables.npz` (room tier; xraylib, Geant4 compositions) | Partial cross sections, S(x), F(x)², NIST air μen/ρ — the tables the room tier was validated with against GATE. Every partial is present only to 794.5 keV; the engine refuses higher energies. |
+| xraydb (Elam, Ravel & Sieber) | Pb K edge 88.0 keV, ω_K 0.978, jump ratio 4.73, K-line energies/intensities (K fluorescence). Al μ/ρ for the 2.5 mm filter. |
+| ANS-6.4.3 G-P exposure build-up (`buildup_gp.json`, NUREG/CR-5740) | The reference the engine is benchmarked against. |
+| `shieldlab.room.transport_engine.LINES` | F-18, Tc-99m, I-131, Lu-177 photon lines. |
+
+**Benchmark (`validation`, 75 points).** Point isotropic source in an infinite medium,
+64,000 histories per point, against ANS-6.4.3 G-P exposure build-up, 1–10 mfp:
+concrete 100–600 keV 1.00–1.12 × G-P (composition: Geant4 concrete vs ANS concrete),
+steel 0.91–1.05 (stainless vs iron), lead 200–600 keV 0.91–1.02. Lead at 100 keV is
+1.13 → 0.83 × G-P from 1 to 10 mfp: below the Pb K edge the build-up is carried by
+K fluorescence and is exponentially sensitive to μ(Kα)/μ(100 keV), so it is the least
+certain point. Test bounds: 15 % everywhere (20 % for lead 100 keV).
+
+**Study (`study`, 460 cases).** Broad-beam slab transmission of two-layer barriers, both
+orders, for 60/80/100/125/150 kVp (Kramers, 2.5 mm Al) and Tc-99m, Lu-177, I-131, F-18;
+lead 0.5–12 mm, gypsum 16–32 mm, concrete 50–200 mm, steel 1–20 mm; 128,000 histories,
+largest relative s.e. 4.6 %. The envelope and the product are computed from the MC's own
+single-material curves, so only the combination rule is tested.
+
+| Pair (front → back) | Cases | Envelope / MC |
+|---|---|---|
+| lead → gypsum | 50 | 0.959–1.22 |
+| gypsum → lead | 50 | 1.06–1.39 |
+| lead → concrete | 59 | 1.03–4.7 |
+| concrete → lead | 59 | 1.47–18 |
+| steel → concrete | 58 | 1.06–1.51 |
+| concrete → steel | 58 | 1.24–3.7 |
+| lead → steel | 63 | 0.970–2.6 |
+| steel → lead | 63 | 1.01–2.5 |
+
+* Gamma rays: the envelope is at or above transport in every case (minimum 1.003).
+* X rays: the envelope is **up to 4.1 % below** transport with lead in front of gypsum
+  or steel (21 of 298 cases below 1, 14 by more than 3 s.e.; worst 60 kVp, 1 mm lead +
+  16 mm gypsum, 0.959). Every other order and pair is conservative.
+* The product of single-layer broad-beam curves understates transport badly: down to
+  0.03 for x rays and 0.52 for gammas (Lu-177, 12 mm lead + 200 mm concrete).
+* Order matters: a light layer behind lead transmits less than the same layer in front.
+
+**Limits.** Infinite slabs, normal incidence, no electrons or bremsstrahlung, coherent
+scatter on, Pb K fluorescence only; Kramers spectra, not measured ones; nothing above
+794.5 keV.
