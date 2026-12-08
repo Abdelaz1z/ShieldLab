@@ -160,8 +160,9 @@ never below the product, so every mixed-barrier dose is the same or higher than 
   For gamma curves the envelope therefore equals the product.
 
 **Transport check.** The combination rule was checked against the slab Monte Carlo
-below (460 two-layer cases): conservative for gammas and for most x-ray barriers, but up
-to 4.1 % non-conservative for x rays through lead followed by gypsum or steel. It is not
+below (460 two-layer cases). It is order-blind and was up to 4.9 % below transport for x
+rays through a dense layer followed by a lighter one; those barriers now carry a ×1.15
+margin (`DENSE_FIRST_XRAY_MARGIN`), and every case is then at or above transport. It is not
 validated against measurement, so a mixed barrier still asks for qualified review
 (`solver.model_review_reasons`); the result is reported with the envelope factor
 (`Evaluation.notes`). Tests: `tests/test_multilayer.py`, `tests/test_slab_mc.py`.
@@ -190,26 +191,39 @@ certain point. Test bounds: 15 % everywhere (20 % for lead 100 keV).
 orders, for 60/80/100/125/150 kVp (Kramers, 2.5 mm Al) and Tc-99m, Lu-177, I-131, F-18;
 lead 0.5–12 mm, gypsum 16–32 mm, concrete 50–200 mm, steel 1–20 mm; 128,000 histories,
 largest relative s.e. 4.6 %. The envelope and the product are computed from the MC's own
-single-material curves, so only the combination rule is tested.
+single-material curves (30 points each), so only the combination rule is tested.
+`envelope_raw` is the order-blind envelope, `envelope` the app's rule with the x-ray
+order margin below.
 
-| Pair (front → back) | Cases | Envelope / MC |
-|---|---|---|
-| lead → gypsum | 50 | 0.959–1.22 |
-| gypsum → lead | 50 | 1.06–1.39 |
-| lead → concrete | 59 | 1.03–4.7 |
-| concrete → lead | 59 | 1.47–18 |
-| steel → concrete | 58 | 1.06–1.51 |
-| concrete → steel | 58 | 1.24–3.7 |
-| lead → steel | 63 | 0.970–2.6 |
-| steel → lead | 63 | 1.01–2.5 |
+| Pair (front → back) | Cases | Order-blind envelope / MC | App rule / MC |
+|---|---|---|---|
+| lead → gypsum | 50 | 0.951–1.19 (x rays ×1.15) | 1.007–1.19 |
+| gypsum → lead | 50 | 1.06–1.36 | 1.06–1.36 |
+| lead → concrete | 59 | 1.04–4.7 | 1.04–4.7 |
+| concrete → lead | 59 | 1.48–19 | 1.48–19 |
+| steel → concrete | 58 | 1.07–1.6 | 1.16–1.6 |
+| concrete → steel | 58 | 1.25–3.8 | 1.25–3.8 |
+| lead → steel | 63 | 0.955–3.0 (x rays ×1.15) | 1.021–3.0 |
+| steel → lead | 63 | 1.004–2.5 | 1.004–2.5 |
 
-* Gamma rays: the envelope is at or above transport in every case (minimum 1.003).
-* X rays: the envelope is **up to 4.1 % below** transport with lead in front of gypsum
-  or steel (21 of 298 cases below 1, 14 by more than 3 s.e.; worst 60 kVp, 1 mm lead +
-  16 mm gypsum, 0.959). Every other order and pair is conservative.
+* **Cause of the x-ray shortfall.** The envelope is order-blind; transport is not. A dense
+  layer in front hardens the beam but scatters little; the lighter layer behind it then
+  builds up Compton scatter on the hardened beam, which no single-material curve holds.
+  60 kVp, 1 mm lead + 16 mm gypsum: same uncollided transmission in both orders, but
+  build-up 1.90 with lead in front against 1.64 behind. Order-blind envelope: 32 of 298
+  x-ray cases below 1, 23 by more than 3 s.e., all with the denser layer in front; worst
+  0.951 (60 kVp, 0.5 mm lead + 16 mm gypsum).
+* **Fix.** For diagnostic beams the envelope is multiplied by
+  `barriers.DENSE_FIRST_XRAY_MARGIN` = 1.15 when a layer is followed by a less dense one:
+  the largest factor any study case needs to reach MC + 3 s.e. (1.092) plus 5 %, rounded
+  up. With it every x-ray case is at or above transport (minimum 1.004, steel → lead,
+  which gets no margin and is conservative on its own).
+* Gamma rays: the order-blind envelope is at or above transport in every case
+  (minimum 1.007), so no margin is applied.
 * The product of single-layer broad-beam curves understates transport badly: down to
   0.03 for x rays and 0.52 for gammas (Lu-177, 12 mm lead + 200 mm concrete).
-* Order matters: a light layer behind lead transmits less than the same layer in front.
+* With 12-point curves the shortfall looked ~1 % smaller (0.959): linear log-interpolation
+  overstates the equivalent thickness. The tool now uses 30 points.
 
 **Limits.** Infinite slabs, normal incidence, no electrons or bremsstrahlung, coherent
 scatter on, Pb K fluorescence only; Kramers spectra, not measured ones; nothing above

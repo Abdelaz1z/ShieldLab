@@ -122,9 +122,9 @@ the HomeV2 artboard — table in `docs/design/README.md`. Highlights:
 ## Roadmap (priority order)
 
 1. ~~Monte Carlo validation of mixed barriers~~ — done (`slab_mc.py`, 460 cases, see
-   DATA_SOURCES). Envelope is conservative except lead → gypsum/steel x rays (≤ 4.1 %
-   low). Next: owner decision on lifting the REVIEW gate for the conservative pairs,
-   and a ≥ 5 % margin (or a fix) for lead in front of gypsum/steel.
+   DATA_SOURCES). The order-blind envelope was up to 4.9 % low for x rays with a dense
+   layer in front of a lighter one (scatter build-up behind a hardening filter); fixed with
+   a ×1.15 margin for that order. Next: owner decision on lifting the REVIEW gate.
 2. Equivalent-Z G-P build-up for composite materials → more materials leave narrow-beam.
 3. Add Cs-137 / Co-60 / Ir-192 sources with steel (SRS 47 Table 22 already validates the method).
 4. Densify μ/ρ grids; re-run `derive_steel_tvl.py` and `validate_multilayer_envelope.py`.
