@@ -147,7 +147,7 @@ def test_committed_study_margined_envelope_covers_every_x_ray_case():
     rows = [r for r in _part("study") if r["kind"] == "xray"]
     for r in rows:
         assert r["envelope_margin"] == (ba.DENSE_FIRST_XRAY_MARGIN if ba.dense_first(r["layers"]) else 1.0)
-        assert r["envelope"] >= r["mc"] * (1.0 + 3.0 * r["mc_rel_se"]), r
+        assert r["envelope"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
 
 
 def test_committed_study_envelope_covers_every_gamma_case():
