@@ -15,10 +15,13 @@ Two parts, both written to shieldlab/data/multilayer_mc.json with their settings
             two-layer result is compared with the two analytic rules applied to the engine's OWN
             single-material curves:
               product  = T_A(a) * T_B(b)
-              envelope = barriers.envelope_transmission (NCRP 147 x_pre, every layer as reference)
+              envelope = barriers.envelope_transmission (NCRP 147 x_pre, every layer as reference),
+                         times barriers.DENSE_FIRST_XRAY_MARGIN for x rays with a denser layer in
+                         front of a lighter one (the app's rule; `envelope_raw` is without it)
             so the comparison isolates the method; spectral-model differences cancel.
 
-Run:  python tools/mc_mixed_barriers.py --validate --study      # ~1 h on 4 cores
+Run:  python tools/mc_mixed_barriers.py --validate --study      # ~3 h on 4 cores
+      python tools/mc_mixed_barriers.py --envelope    # recompute the envelope columns only
       python tools/mc_mixed_barriers.py --summary                 # print the committed results
 
 Requires numba (requirements.txt) and xraydb (requirements-dev.txt).
@@ -66,7 +69,7 @@ THICKNESS_MM = {
 # Single-material curves for the envelope's inverse: log-spaced in thickness down to a narrow-beam
 # transmission of 1e-10, past every equivalent depth the cases below need.
 CURVE_FLOOR = 1e-10
-CURVE_POINTS = 12
+CURVE_POINTS = 30          # 12 hid ~1 % of the lead -> gypsum shortfall in interpolation
 CURVE_HISTORIES = 64_000
 CASE_FLOOR = 1e-8           # two-layer cases whose single-layer product is below this are skipped
 STUDY_HISTORIES = 128_000
@@ -146,6 +149,30 @@ class Curves:
         return float(np.interp(-math.log(target), -np.log(t), x))
 
 
+def envelope_fields(kind, layers, curves, mc_value) -> dict:
+    raw = ba.envelope_transmission(layers, curves.single, curves.inverse)
+    env = ba.with_order_margin(raw, layers) if kind == "xray" else raw
+    return dict(envelope=float(f"{env.total:.6g}"), envelope_raw=float(f"{raw.total:.6g}"),
+                envelope_reference=env.reference, envelope_margin=env.order_margin,
+                envelope_over_mc=round(env.total / mc_value, 4),
+                envelope_raw_over_mc=round(raw.total / mc_value, 4))
+
+
+def reenvelope(rows: list[dict]) -> list[dict]:
+    """Recompute the envelope columns of committed study rows with fresh single-material curves."""
+    by_source = sources()
+    for label in dict.fromkeys(r["source"] for r in rows):
+        t0 = time.time()
+        kind, energy, fluence = by_source[label]
+        mine = [r for r in rows if r["source"] == label]
+        curves = Curves(energy, fluence, sorted({l[0] for r in mine for l in r["layers"]}))
+        for r in mine:
+            r.update(envelope_fields(kind, [tuple(l) for l in r["layers"]], curves, r["mc"]))
+        print(f"  {label:8s} {time.time() - t0:6.1f} s  env/mc min "
+              f"{min(r['envelope_over_mc'] for r in mine):.3f}", flush=True)
+    return rows
+
+
 def study(n: int = STUDY_HISTORIES) -> list[dict]:
     rows = []
     for label, (kind, energy, fluence) in sources().items():
@@ -164,17 +191,15 @@ def study(n: int = STUDY_HISTORIES) -> list[dict]:
                     r = mc.slab_transmission(layers, energy, fluence, n=n, seed=SEED)
                     sa, sb = singles[(order[0], order[1])], singles[(order[2], order[3])]
                     product = sa.value * sb.value
-                    env = ba.envelope_transmission(layers, curves.single, curves.inverse)
                     rows.append(dict(
                         source=label, kind=kind, layers=[list(layers[0]), list(layers[1])],
                         mc=float(f"{r.value:.6g}"), mc_rel_se=round(r.rel_se, 4),
                         mc_uncollided=float(f"{r.uncollided:.6g}"),
                         single=[float(f"{sa.value:.6g}"), float(f"{sb.value:.6g}")],
                         single_rel_se=[round(sa.rel_se, 4), round(sb.rel_se, 4)],
-                        product=float(f"{product:.6g}"), envelope=float(f"{env.total:.6g}"),
-                        envelope_reference=env.reference,
+                        product=float(f"{product:.6g}"),
                         product_over_mc=round(product / r.value, 4),
-                        envelope_over_mc=round(env.total / r.value, 4)))
+                        **envelope_fields(kind, layers, curves, r.value)))
         print(f"  {label:8s} {time.time() - t0:6.1f} s  "
               f"env/mc min {min(x['envelope_over_mc'] for x in rows if x['source'] == label):.3f}  "
               f"prod/mc min {min(x['product_over_mc'] for x in rows if x['source'] == label):.3f}", flush=True)
@@ -203,6 +228,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--validate", action="store_true")
     ap.add_argument("--study", action="store_true")
+    ap.add_argument("--envelope", action="store_true")
     ap.add_argument("--summary", action="store_true")
     args = ap.parse_args(argv)
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
@@ -225,7 +251,13 @@ def main(argv=None) -> int:
         data["_provenance"]["curve_histories"] = CURVE_HISTORIES
         data["_provenance"]["xray_spectrum"] = "Kramers, 2.5 mm Al (xraydb Elam), 1 keV bins, 10.5 keV to kVp"
         data["_provenance"]["gamma_lines"] = "shieldlab.room.transport_engine.LINES (>= 10 keV)"
-    if args.validate or args.study:
+    if args.envelope:
+        print("envelope columns")
+        data["study"] = reenvelope(data["study"])
+    if args.envelope or args.study:
+        data["_provenance"]["curve_points"] = CURVE_POINTS
+        data["_provenance"]["dense_first_xray_margin"] = ba.DENSE_FIRST_XRAY_MARGIN
+    if args.validate or args.study or args.envelope:
         OUT.write_text(json.dumps(data, indent=1) + "\n")
     summarize(data)
     return 0

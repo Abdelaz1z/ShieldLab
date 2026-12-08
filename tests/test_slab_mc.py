@@ -21,6 +21,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shieldlab.physics import buildup as bu
+from shieldlab.physics import barriers as ba
 from shieldlab.physics import slab_mc as mc
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -128,17 +129,25 @@ def test_committed_benchmark_agrees_with_ans_643():
             assert abs(r["ratio"] - 1.0) <= 0.10, r
 
 
-def test_committed_study_envelope_is_within_5_percent_of_transport_for_x_rays():
-    """The envelope is not strictly conservative for x rays: with lead in front of
-    gypsum or steel it is up to 4.1 % below the slab MC (60-150 kVp, ~10 s.e.).
-    Every other order and pair is at or above transport. Pin both facts."""
+def test_committed_study_order_blind_envelope_is_short_only_for_dense_first_x_rays():
+    """Without the order margin the envelope is up to ~5 % below the slab MC for x rays
+    through lead followed by gypsum or steel (scatter build-up behind a hardening filter).
+    Every shortfall beyond 3 s.e. is a denser layer in front of a lighter one."""
     rows = [r for r in _part("study") if r["kind"] == "xray"]
     assert len(rows) >= 200
+    assert min(r["envelope_raw_over_mc"] for r in rows) < 0.97      # the effect is real
     for r in rows:
-        assert r["envelope_over_mc"] >= 0.95, r
-        if r["envelope"] < r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]):
-            assert r["layers"][0][0] == "lead", r
-            assert r["layers"][1][0] in ("gypsum", "steel"), r
+        assert r["envelope_raw_over_mc"] >= 0.93, r
+        if r["envelope_raw"] < r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]):
+            assert ba.dense_first(r["layers"]), r
+
+
+def test_committed_study_margined_envelope_covers_every_x_ray_case():
+    """The app's rule (envelope x DENSE_FIRST_XRAY_MARGIN when a dense layer leads)."""
+    rows = [r for r in _part("study") if r["kind"] == "xray"]
+    for r in rows:
+        assert r["envelope_margin"] == (ba.DENSE_FIRST_XRAY_MARGIN if ba.dense_first(r["layers"]) else 1.0)
+        assert r["envelope"] >= r["mc"] * (1.0 + 3.0 * r["mc_rel_se"]), r
 
 
 def test_committed_study_envelope_covers_every_gamma_case():

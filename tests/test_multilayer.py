@@ -104,11 +104,24 @@ def test_pure_exponential_data_give_the_product():
     assert result.total == pytest.approx(result.product, rel=1e-6)
 
 
-def test_layer_order_does_not_change_the_envelope():
+def test_envelope_is_order_blind_but_dense_first_x_rays_get_the_margin():
+    """The equivalent-thickness envelope ignores layer order. Transport does not: a slab
+    Monte Carlo puts lead -> gypsum up to 4.9 % above the envelope (multilayer_mc.json),
+    so for x rays a dense layer in front of a lighter one carries DENSE_FIRST_XRAY_MARGIN."""
     beam = _diag(100)
-    forward = ba.Barrier().add("gypsum", 16).add("lead", 1).add("concrete", 100)
-    reverse = ba.Barrier().add("concrete", 100).add("lead", 1).add("gypsum", 16)
-    assert forward.transmission(beam) == pytest.approx(reverse.transmission(beam), rel=1e-6)
+    light_first = ba.Barrier().add("gypsum", 16).add("lead", 1).transmission_details(beam)
+    dense_first = ba.Barrier().add("lead", 1).add("gypsum", 16).transmission_details(beam)
+    assert light_first.order_margin == 1.0
+    assert dense_first.order_margin == ba.DENSE_FIRST_XRAY_MARGIN > 1.0
+    assert dense_first.total == pytest.approx(light_first.total * ba.DENSE_FIRST_XRAY_MARGIN,
+                                              rel=1e-9)
+
+
+def test_order_margin_is_x_ray_only():
+    for beam in (bm.Beam(kind=bm.KIND_MEGAVOLTAGE, mv_energy="6 MV"),
+                 bm.Beam(kind=bm.KIND_RADIONUCLIDE, nuclide="Tc-99m")):
+        result = ba.Barrier().add("lead", 2).add("concrete", 100).transmission_details(beam)
+        assert result.order_margin == 1.0
 
 
 def test_diagnostic_mixed_barrier_is_raised_for_hardening():
