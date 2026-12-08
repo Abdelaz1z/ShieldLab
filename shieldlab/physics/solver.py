@@ -93,10 +93,15 @@ def evaluate(source: src.SourceTerm, barrier: ba.Barrier,
         B = details.total
         transmitted = c.unshielded * B
         comp_results.append(ComponentResult(c.name, c.unshielded, B, transmitted, c.detail))
-        if details.reference is not None:
+        if details.reference is not None or details.order_margin != 1.0:
+            why = (f"equivalent thickness of {details.reference}; beam hardening"
+                   if details.reference is not None else "single-layer product")
+            if details.order_margin != 1.0:
+                why += (f"; x{details.order_margin:g} for a denser layer in front of a lighter "
+                        "one (scatter build-up behind a hardening filter, slab Monte Carlo)")
             envelope_notes.append(
                 f"{c.name}: multilayer envelope {details.envelope_factor:.3g}x the single-layer "
-                f"product (equivalent thickness of {details.reference}; beam hardening)")
+                f"product ({why})")
         if c.name in secondary_names or c.name.startswith("scatter ("):
             transmitted_secondary += transmitted
 

@@ -159,7 +159,72 @@ never below the product, so every mixed-barrier dose is the same or higher than 
   own G-P lead × water product at 3 MeV, 1 + 1 mfp is 2.34 against 2.00 (MC).
   For gamma curves the envelope therefore equals the product.
 
-**Not done.** The method is not validated against measurement or transport for
-scatter between layers of different materials, so a mixed barrier still asks for
-qualified review (`solver.model_review_reasons`); the result is reported with the
-envelope factor (`Evaluation.notes`). Tests: `tests/test_multilayer.py`.
+**Transport check.** The combination rule was checked against the slab Monte Carlo
+below (460 two-layer cases). It is order-blind and was up to 4.9 % below transport for x
+rays through a dense layer followed by a lighter one; those barriers now carry a ×1.15
+margin (`DENSE_FIRST_XRAY_MARGIN`), and every case is then at or above transport. It is not
+validated against measurement, so a mixed barrier still asks for qualified review
+(`solver.model_review_reasons`); the result is reported with the envelope factor
+(`Evaluation.notes`). Tests: `tests/test_multilayer.py`, `tests/test_slab_mc.py`.
+
+## Monte Carlo check of mixed barriers — `multilayer_mc.json`
+
+Engine `shieldlab/physics/slab_mc.py`, generator `tools/mc_mixed_barriers.py`. The app never runs it;
+the results file and `tests/test_slab_mc.py` record what it found.
+
+| Source | What was used |
+|---|---|
+| `shieldlab/data/transport_tables.npz` (room tier; xraylib, Geant4 compositions) | Partial cross sections, S(x), F(x)², NIST air μen/ρ — the tables the room tier was validated with against GATE. Every partial is present only to 794.5 keV; the engine refuses higher energies. |
+| xraydb (Elam, Ravel & Sieber) | Pb K edge 88.0 keV, ω_K 0.978, jump ratio 4.73, K-line energies/intensities (K fluorescence). Al μ/ρ for the 2.5 mm filter. |
+| ANS-6.4.3 G-P exposure build-up (`buildup_gp.json`, NUREG/CR-5740) | The reference the engine is benchmarked against. |
+| `shieldlab.room.transport_engine.LINES` | F-18, Tc-99m, I-131, Lu-177 photon lines. |
+
+**Benchmark (`validation`, 75 points).** Point isotropic source in an infinite medium,
+64,000 histories per point, against ANS-6.4.3 G-P exposure build-up, 1–10 mfp:
+concrete 100–600 keV 1.00–1.12 × G-P (composition: Geant4 concrete vs ANS concrete),
+steel 0.91–1.05 (stainless vs iron), lead 200–600 keV 0.91–1.02. Lead at 100 keV is
+1.13 → 0.83 × G-P from 1 to 10 mfp: below the Pb K edge the build-up is carried by
+K fluorescence and is exponentially sensitive to μ(Kα)/μ(100 keV), so it is the least
+certain point. Test bounds: 15 % everywhere (20 % for lead 100 keV).
+
+**Study (`study`, 460 cases).** Broad-beam slab transmission of two-layer barriers, both
+orders, for 60/80/100/125/150 kVp (Kramers, 2.5 mm Al) and Tc-99m, Lu-177, I-131, F-18;
+lead 0.5–12 mm, gypsum 16–32 mm, concrete 50–200 mm, steel 1–20 mm; 128,000 histories,
+largest relative s.e. 4.6 %. The envelope and the product are computed from the MC's own
+single-material curves (30 points each), so only the combination rule is tested.
+`envelope_raw` is the order-blind envelope, `envelope` the app's rule with the x-ray
+order margin below.
+
+| Pair (front → back) | Cases | Order-blind envelope / MC | App rule / MC |
+|---|---|---|---|
+| lead → gypsum | 50 | 0.951–1.19 (x rays ×1.15) | 1.007–1.19 |
+| gypsum → lead | 50 | 1.06–1.36 | 1.06–1.36 |
+| lead → concrete | 59 | 1.04–4.7 | 1.04–4.7 |
+| concrete → lead | 59 | 1.48–19 | 1.48–19 |
+| steel → concrete | 58 | 1.07–1.6 | 1.16–1.6 |
+| concrete → steel | 58 | 1.25–3.8 | 1.25–3.8 |
+| lead → steel | 63 | 0.955–3.0 (x rays ×1.15) | 1.021–3.0 |
+| steel → lead | 63 | 1.004–2.5 | 1.004–2.5 |
+
+* **Cause of the x-ray shortfall.** The envelope is order-blind; transport is not. A dense
+  layer in front hardens the beam but scatters little; the lighter layer behind it then
+  builds up Compton scatter on the hardened beam, which no single-material curve holds.
+  60 kVp, 1 mm lead + 16 mm gypsum: same uncollided transmission in both orders, but
+  build-up 1.90 with lead in front against 1.64 behind. Order-blind envelope: 32 of 298
+  x-ray cases below 1, 23 by more than 3 s.e., all with the denser layer in front; worst
+  0.951 (60 kVp, 0.5 mm lead + 16 mm gypsum).
+* **Fix.** For diagnostic beams the envelope is multiplied by
+  `barriers.DENSE_FIRST_XRAY_MARGIN` = 1.15 when a layer is followed by a less dense one:
+  the largest factor any study case needs to reach MC + 3 s.e. (1.092) plus 5 %, rounded
+  up. With it every x-ray case is at or above transport (minimum 1.004, steel → lead,
+  which gets no margin and is conservative on its own).
+* Gamma rays: the order-blind envelope is at or above transport in every case
+  (minimum 1.007), so no margin is applied.
+* The product of single-layer broad-beam curves understates transport badly: down to
+  0.03 for x rays and 0.52 for gammas (Lu-177, 12 mm lead + 200 mm concrete).
+* With 12-point curves the shortfall looked ~1 % smaller (0.959): linear log-interpolation
+  overstates the equivalent thickness. The tool now uses 30 points.
+
+**Limits.** Infinite slabs, normal incidence, no electrons or bremsstrahlung, coherent
+scatter on, Pb K fluorescence only; Kramers spectra, not measured ones; nothing above
+794.5 keV.

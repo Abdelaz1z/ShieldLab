@@ -132,6 +132,7 @@ class MultilayerResult:
     total: float                      # the transmission used
     product: float                    # product of single-layer broad-beam factors
     reference: str | None = None      # constituent whose equivalent-thickness curve won
+    order_margin: float = 1.0         # x-ray factor for a denser layer in front of a lighter one
 
     @property
     def envelope_factor(self) -> float:
@@ -155,6 +156,9 @@ def multilayer_transmission(beam: bm.Beam, layers: list[Layer]) -> MultilayerRes
       x_pre; Simpkin, AAPM Summer School 2007): the later layers are attenuated on the
       flatter, hardened part of the curve instead of from its start.
 
+    For x rays the envelope is order-blind, but transport is not: with a dense layer in
+    front of a lighter one the envelope is multiplied by DENSE_FIRST_XRAY_MARGIN (below).
+
     In that synthetic scan (2,868 cases) the envelope was never more than 0.4% below
     the exact value (lead with steel at 80 kVp) and at most 9x above it. For gamma
     rays, whose curves bend the other way (build-up shoulder), every equivalent-
@@ -163,11 +167,41 @@ def multilayer_transmission(beam: bm.Beam, layers: list[Layer]) -> MultilayerRes
     build-up factors (tests/test_multilayer.py). Pure exponential (TVL) data give the
     product exactly, so megavoltage and TVL-only barriers are unchanged.
     """
-    return envelope_transmission(
-        [(layer.material, layer.thickness_mm) for layer in layers],
+    stack = [(layer.material, layer.thickness_mm) for layer in layers]
+    result = envelope_transmission(
+        stack,
         lambda material, thickness: bm.transmission_of_layer(beam, material, thickness),
         lambda material, target: equivalent_thickness_mm(beam, target, material),
     )
+    if beam.kind == bm.KIND_DIAGNOSTIC:
+        result = with_order_margin(result, stack)
+    return result
+
+
+# Transport check of the envelope (tools/mc_mixed_barriers.py, data/multilayer_mc.json):
+# for x rays through a dense layer followed by a lighter one (lead -> gypsum, lead -> steel)
+# the envelope is up to 4.9 % below a slab Monte Carlo. The dense layer filters the beam
+# but scatters little; the lighter layer behind it then builds up Compton scatter on a
+# hardened beam, which no single-material curve contains. Every layer order is
+# order-blind in the envelope, so the margin is applied only to that order. Value: the
+# largest factor the study needs to reach MC + 3 s.e. (1.092) with 5 % headroom, rounded up.
+DENSE_FIRST_XRAY_MARGIN = 1.15
+
+
+def dense_first(layers) -> bool:
+    """True if some layer is followed (anywhere behind it) by a less dense material."""
+    mats = dl.materials()["materials"]
+    rho = [mats.get(material, {}).get("density_kg_m3", 0.0) for material, _ in layers]
+    return any(rho[i] > rho[j] for i in range(len(rho)) for j in range(i + 1, len(rho)))
+
+
+def with_order_margin(result: MultilayerResult, layers) -> MultilayerResult:
+    """Apply DENSE_FIRST_XRAY_MARGIN to an x-ray envelope when a dense layer leads."""
+    if len({material for material, _ in layers}) < 2 or not dense_first(layers):
+        return result
+    margin = DENSE_FIRST_XRAY_MARGIN
+    return MultilayerResult(min(result.total * margin, 1.0), result.product,
+                            result.reference, margin)
 
 
 def envelope_transmission(layers, single, inverse) -> MultilayerResult:
