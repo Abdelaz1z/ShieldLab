@@ -115,3 +115,21 @@ def test_free_air_kerma_matches_an_empty_room():
     room.points = [te.TallyPoint("p", (22.0, 20.0, 1.0))]
     kerma = te.transport(room, "F-18")
     assert kerma.total_gy[0] / te.free_air_gy("F-18", 2.0) == pytest.approx(1.0, abs=0.02)
+
+
+def test_photoabsorption_keeps_the_pb_k_edge_sharp():
+    """The partial tables are 1.6 %-spaced (87.03 and 88.43 keV around the Pb K edge at 88.0 keV).
+    Interpolating across the edge over-absorbed photons just below it; mu_pe must fall up to the
+    edge and jump there (jump ratio ~4.7)."""
+    from shieldlab.room import transport_mc as tm
+    t = tm.load_tables({"air": 0.00120479, "lead": 11.35})
+
+    def mu_pe(e):
+        i, f = tm._eidx(e)
+        return math.exp(tm._log_pe(t["l_pe"], t["edges"], 1, i, f, e))
+
+    assert t["edges"][1].max() == pytest.approx(88.0045, abs=1e-3)
+    assert mu_pe(87.9) < mu_pe(87.1) < mu_pe(86.9)
+    assert mu_pe(88.1) / mu_pe(87.9) > 3.5
+    assert mu_pe(88.1) > mu_pe(88.3) > mu_pe(88.6)
+    assert not t["edges"][0].any()                 # air: no edge in range
