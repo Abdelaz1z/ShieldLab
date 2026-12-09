@@ -235,22 +235,31 @@ scatter on, Pb K fluorescence only; Kramers spectra, not measured ones; nothing 
 
 ## Room tier on three-layer walls — `room_three_layer_gate.json`
 
-The room Monte Carlo tier (`shieldlab/room/transport_mc.py`) transports every wall layer. Its
-earlier GATE validation covered one- and two-layer walls; three layers were checked against
-**GATE 10.1.2 (Geant4 11.4, `G4EmStandardPhysics_option4`, analog)** with
-`tools/gate_room_layers/` (see its README for the set-up).
+The room Monte Carlo tier (`shieldlab/room/transport_mc.py`) transports every wall layer. It
+also models lead's K fluorescence. Its earlier GATE validation covered walls of one and two
+layers. Three-layer walls were checked against **GATE 10.1.2 (Geant4 11.4,
+`G4EmStandardPhysics_option4`, analog, fluorescence on, photon production cut 0.1 mm)** with
+`tools/gate_room_layers/` (its README gives the set-up).
 
-* Room 5 × 4 × 2.8 m, 200 mm concrete slabs, point source at (2.0, 1.5, 1.0) m, no openings.
-  Every wall has three layers: concrete/lead/gypsum, gypsum/lead/gypsum,
+* **Room:** 5 × 4 × 2.8 m, 200 mm concrete slabs, point source at (2.0, 1.5, 1.0) m, no
+  openings. Every wall has three layers: concrete/lead/gypsum, gypsum/lead/gypsum,
   concrete/steel/gypsum, gypsum/steel/concrete or steel/concrete/lead (0.5–10 mm metal).
-* Both codes use the same boxes, the same Geant4 compositions at Geant4 densities, the same
-  photon lines and the same 0.25 m air spheres 0.3 m beyond each outer face. GATE scores the photon
-  track length × E × μen/ρ(air), with the same NIST table ShieldLab uses. Each nuclide uses
-  2 × 10⁸ primaries.
-* Result, ShieldLab / GATE at 16 points (4 nuclides × 4 walls): **0.889–1.052, median 0.986**.
-  The lowest point is Tc-99m behind 100 mm concrete + 1 mm lead + 16 mm gypsum (0.889 ± 0.04).
-  That is the one case where Pb K fluorescence, which the room tier does not model, matters most.
-  Every other point is within 3.5 %.
-* Tests: `tests/test_room_three_layer_gate.py`. Within ×2 everywhere, the same bar as the earlier
-  validation. Where both codes are under 5 % s.e., within 3 combined s.e. + 10 %. Median within 5 %.
-  These bounds were written before the GATE runs.
+* **Same inputs in both codes:** the same boxes, the same Geant4 compositions at Geant4
+  densities, the same photon lines and the same 0.25 m air spheres 0.3 m beyond each outer
+  face. GATE scores the photon track length × E × μen/ρ(air), with ShieldLab's NIST table. Each
+  nuclide uses 2 × 10⁸ primaries.
+* **Result:** ShieldLab / GATE at 16 points (4 nuclides × 4 walls) is **0.948–1.033,
+  median 0.992**.
+* **Pb K fluorescence** (`data/k_fluorescence.json`, xraydb):
+  * Above 88.0 keV, a share P_K·ω_K = 0.771 of the weight absorbed in lead leaves as K x
+    rays. Without it, the tier was down to **0.71 × GATE** for Tc-99m behind lead
+    (0.84–0.93 elsewhere behind lead for Tc-99m and Lu-177).
+  * GATE needs a small photon production cut. With a 1 m cut it suppresses these x rays
+    even with de-excitation forced to ignore cuts.
+* **Tests:** `tests/test_room_three_layer_gate.py`, with bounds fixed before the first runs:
+  * within ×2 everywhere, the same bar as the earlier validation;
+  * within 3 combined s.e. + 10 % where both codes are under 5 % s.e.;
+  * median within 5 %.
+* **Not re-checked here:** the earlier one- and two-layer GATE campaign (research repository)
+  was run without fluorescence in ShieldLab. For walls with lead and Tc-99m or Lu-177 the tier
+  now gives more dose than it did then, as GATE with fluorescence does.
