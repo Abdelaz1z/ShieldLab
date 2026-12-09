@@ -48,7 +48,9 @@ def export(nuclide, n, threads, seed, path):
         source=list(room.source), lines=te.kerma_lines(nuclide), points=[list(p.xyz) for p in room.points],
         radius_m=RADIUS, world_lo=list(room.world_lo), world_hi=list(room.world_hi), n=n, threads=threads,
         seed=seed, kf_energy_keV=grid.tolist(), kf_keV_cm2_g=[tm.kerma_factor(e) for e in grid],
-        walls=WALLS[CASES[nuclide]])
+        walls=WALLS[CASES[nuclide]],
+        # 0.1 mm photon cut: a 1 m cut suppresses Pb K x rays even with de-excitation forced on
+        cut_m={"gamma": 1e-4, "electron": 1.0, "positron": 1.0}, fluo=True)
     json.dump(case, open(path, "w"))
     return room
 
@@ -88,7 +90,8 @@ def compare(folder="."):
     OUT.write_text(json.dumps(dict(
         _provenance=dict(
             generator="tools/gate_room_layers/layers.py",
-            gate="opengate 10.1.2 (Geant4 11.4), G4EmStandardPhysics_option4, analog, production cuts 1 m",
+            gate="opengate 10.1.2 (Geant4 11.4), G4EmStandardPhysics_option4, analog, fluorescence on "
+                 "(de-excitation ignores cuts), photon production cut 0.1 mm, electron/positron 1 m",
             shieldlab="shieldlab/room/transport_mc.py at Geant4 densities, same boxes and spheres",
             tally=f"air sphere r = {RADIUS} m, 0.3 m beyond the outer face, 1 m high; kerma = track length x E x mu_en/rho(air)",
             room="5 x 4 x 2.8 m, 200 mm concrete slabs, source (2.0, 1.5, 1.0) m, no openings"),

@@ -7,7 +7,8 @@ or two layers. This folder checks walls of **three** layers the same way:
    whose four walls each have three layers (`WALLS`). It writes the exact boxes `build_room`
    transports, the source, the photon lines, the tally spheres and the air kerma factors.
 2. `gate_case.py case.json out_dir gate.json` runs that case in GATE 10 (opengate 10.1.2, Geant4
-   11.4, `G4EmStandardPhysics_option4`, analog transport, cuts 1 m). The air kerma in each sphere is
+   11.4, `G4EmStandardPhysics_option4`, analog transport, fluorescence on, photon cut 0.1 mm, electron
+   cut 1 m: a 1 m photon cut suppresses the Pb K x rays). The air kerma in each sphere is
    the photon track length × E × μen/ρ(air) / V, with the same NIST table ShieldLab uses.
 3. `layers.py shieldlab <nuclide> sl.json` runs ShieldLab's room transport on the same boxes, with
    every material at its Geant4 density, so both codes see the same composition and mass.

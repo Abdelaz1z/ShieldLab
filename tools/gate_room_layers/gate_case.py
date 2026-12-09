@@ -53,7 +53,11 @@ src.energy.spectrum_weights = [y for _, y in case["lines"]]
 src.number_of_primaries = int(case["n"])
 sim.physics_manager.physics_list_name = "G4EmStandardPhysics_option4"
 for p in ("gamma", "electron", "positron"):
-    setattr(sim.physics_manager.global_production_cuts, p, 1 * m)
+    setattr(sim.physics_manager.global_production_cuts, p, case.get("cut_m", {}).get(p, 1.0) * m)
+if case.get("fluo", True):
+    # atomic de-excitation (K x rays) regardless of the production cut
+    sim.physics_manager.em_parameters.fluo = True
+    sim.physics_manager.em_parameters.deexcitation_ignore_cut = True
 sim.run()
 
 n_total = int(stats.counts.events)

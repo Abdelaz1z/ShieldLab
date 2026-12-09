@@ -3,7 +3,8 @@
 Geometry: non-overlapping axis-aligned boxes in an air world (metres in, centimetres inside).
 Physics: incoherent scattering (Klein-Nishina with the incoherent scattering function; Compton
 energy, no Doppler), coherent scattering (form factor), photoelectric absorption by implicit
-capture; no fluorescence, no electrons, no pair production (every line served is below 1.022 MeV).
+capture; K fluorescence of lead (data/k_fluorescence.json); no electrons, no pair production
+(every line served is below 1.022 MeV).
 Estimator: the uncollided air kerma is computed deterministically; every collision adds its
 next-event (point-detector) contribution to each tally sphere. Uncertainty from independent batches.
 
@@ -37,6 +38,7 @@ LOG_E_MIN, LOG_E_MAX = math.log(E_MIN), math.log(E_MAX)
 E_GRID = np.exp(np.linspace(LOG_E_MIN, LOG_E_MAX, N_E))
 THETA = np.linspace(0.0, math.pi, N_THETA)
 TAU_CUT = 40.0
+SMAX = 64                  # fluorescence photons waiting per history
 N_EDGES = 6
 AIR_ID = 0
 HC_KEV_ANGSTROM = 12.39842
@@ -104,7 +106,41 @@ def load_tables(densities: dict) -> dict:
     return dict(l_inc=raw["l_inc"][rows] + log_rho, l_coh=raw["l_coh"][rows] + log_rho,
                 l_pe=raw["l_pe"][rows] + log_rho, l_tot=raw["l_tot"][rows] + log_rho, l_kf=raw["l_kf"],
                 pdf_inc=pdf_inc, cdf_inc=cdf_inc, pdf_coh=pdf_coh, cdf_coh=cdf_coh,
-                edges=edge_array(list(densities)))
+                edges=edge_array(list(densities)), fl=fluorescence_arrays(list(densities)))
+
+
+K_FLUORESCENCE = Path(__file__).resolve().parent.parent / "data" / "k_fluorescence.json"
+N_LINES = 8
+
+
+def k_fluorescence(material: str):
+    """(K edge keV, P_K * omega_K, [(line keV, relative intensity)]) for a material in
+    data/k_fluorescence.json (xraydb, Elam et al. 2002), else None. P_K = (J - 1) / J is the
+    K-shell share of photoabsorption above the edge, J the jump ratio."""
+    import json
+
+    entry = json.loads(K_FLUORESCENCE.read_text()).get(material)
+    if not isinstance(entry, dict) or "edge_keV" not in entry:
+        return None
+    p_k = (entry["jump_ratio"] - 1.0) / entry["jump_ratio"]
+    return entry["edge_keV"], p_k * entry["fyield"], [tuple(line) for line in entry["lines"]][:N_LINES]
+
+
+def fluorescence_arrays(materials, enabled=True):
+    """(edge keV, yield per photoabsorption, line energies, line CDF) per material; no edge = inf."""
+    n = len(materials)
+    edge, yld = np.full(n, np.inf), np.zeros(n)
+    fe, fcdf = np.zeros((n, N_LINES)), np.ones((n, N_LINES))
+    for m, name in enumerate(materials):
+        data = k_fluorescence(name) if enabled else None
+        if data is None:
+            continue
+        edge[m], yld[m], lines = data[0], data[1], data[2]
+        w = np.array([i for _, i in lines])
+        fe[m, :len(lines)] = [e for e, _ in lines]
+        fcdf[m, :len(lines)] = np.cumsum(w) / w.sum()
+        fcdf[m, len(lines) - 1:] = 1.0
+    return edge, yld, fe, fcdf
 
 
 def edge_array(materials) -> np.ndarray:
@@ -346,7 +382,8 @@ def _in_sphere(state, pts, rad, q, out):
 
 @_njit(parallel=True)
 def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, edges, l_tot, mu_min, l_kf, pdf_inc, cdf_inc, pdf_coh, cdf_coh,
-         src, line_e, line_cdf, ysum, pts, rad, rmin, n_batches, per_batch, seed, w_min):
+         fl_edge, fl_yield, fl_e, fl_cdf, src, line_e, line_cdf, ysum, pts, rad, rmin, n_batches, per_batch, seed,
+         w_min):
     nm = l_tot.shape[0]
     npnt = pts.shape[0]
     out = np.zeros((n_batches, npnt))
@@ -361,6 +398,8 @@ def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, edges, l_tot, mu_min, l_kf,
         tally = np.zeros(npnt)
         acc = np.empty(nm)
         tgt = np.empty(3)
+        sp, su = np.empty((SMAX, 3)), np.empty((SMAX, 3))
+        se, sw = np.empty(SMAX), np.empty(SMAX)
         for _ in range(per_batch):
             r = _rand(state)
             k = 0
@@ -373,70 +412,112 @@ def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, edges, l_tot, mu_min, l_kf,
             sz = math.sqrt(1 - cz * cz)
             u[0], u[1], u[2] = sz * math.cos(ph), sz * math.sin(ph), cz
             p[0], p[1], p[2] = src[0], src[1], src[2]
+            ns = 0
             while True:
-                _mu_all(l_tot, e, mu)
-                target = -math.log(1.0 - _rand(state))
-                d, m = _collide(lo, hi, bmat, wlo, whi, mu, p, u, target, ts, te, tm)
-                if d < 0:
-                    break
-                for c in range(3):
-                    p[c] += d * u[c]
-                i, f = _eidx(e)
-                s_inc = _lerp(l_inc, m, i, f)
-                s_coh = _lerp(l_coh, m, i, f)
-                s_tot = s_inc + s_coh + math.exp(_log_pe(l_pe, edges, m, i, f, e))
-                w *= (s_inc + s_coh) / s_tot
-                f_inc = s_inc / (s_inc + s_coh)
-                kf0 = _kf(l_kf, e)
-                # next-event estimate to a uniform point inside every tally sphere
-                for q in range(npnt):
-                    _in_sphere(state, pts, rad, q, tgt)
-                    dist = 0.0
-                    for c in range(3):
-                        v[c] = tgt[c] - p[c]
-                        dist += v[c] * v[c]
-                    dist = math.sqrt(dist)
-                    for c in range(3):
-                        v[c] /= dist
-                    _chords(lo, hi, bmat, p, v, dist, acc)
-                    # mu_min[m] bounds every energy's coefficient from below, so a path whose
-                    # optical depth exceeds TAU_CUT even at mu_min contributes < exp(-TAU_CUT)
-                    tau_lb = 0.0
-                    for mm in range(nm):
-                        tau_lb += acc[mm] * mu_min[mm]
-                    if tau_lb > TAU_CUT:
-                        continue
-                    tau0 = 0.0
-                    for mm in range(nm):
-                        tau0 += acc[mm] * mu[mm]
-                    cos_t = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
-                    e1 = e / (1 + e / 511.0 * (1 - cos_t))
-                    theta = math.acos(max(-1.0, min(1.0, cos_t)))
-                    fi, ff = _fidx(e1)
-                    tau1 = 0.0
-                    for mm in range(nm):
-                        if acc[mm] > 0.0:
-                            tau1 += acc[mm] * math.exp(l_tot[mm, fi] + ff * (l_tot[mm, fi + 1] - l_tot[mm, fi]))
-                    k_inc = f_inc * _pdf_at(pdf_inc, m, i, f, theta) * math.exp(-tau1) * _kf(l_kf, e1)
-                    k_coh = (1 - f_inc) * _pdf_at(pdf_coh, m, i, f, theta) * math.exp(-tau0) * kf0
-                    tally[q] += w * (k_inc + k_coh) / max(dist, rmin) ** 2
-                # scatter
-                if _rand(state) < f_inc:
-                    theta = _sample_theta(cdf_inc, m, i, f, _rand(state))
-                    cos_t = math.cos(theta)
-                    e = e / (1 + e / 511.0 * (1 - cos_t))
-                else:
-                    theta = _sample_theta(cdf_coh, m, i, f, _rand(state))
-                    cos_t = math.cos(theta)
-                _rotate(u, cos_t, 2 * math.pi * _rand(state), u2)
-                u[0], u[1], u[2] = u2[0], u2[1], u2[2]
-                if e < E_MIN:
-                    break
-                if w < w_min * ysum:
-                    if _rand(state) < 0.1:
-                        w *= 10.0
-                    else:
+                while True:
+                    _mu_all(l_tot, e, mu)
+                    target = -math.log(1.0 - _rand(state))
+                    d, m = _collide(lo, hi, bmat, wlo, whi, mu, p, u, target, ts, te, tm)
+                    if d < 0:
                         break
+                    for c in range(3):
+                        p[c] += d * u[c]
+                    i, f = _eidx(e)
+                    s_inc = _lerp(l_inc, m, i, f)
+                    s_coh = _lerp(l_coh, m, i, f)
+                    s_tot = s_inc + s_coh + math.exp(_log_pe(l_pe, edges, m, i, f, e))
+                    if e > fl_edge[m] and fl_yield[m] > 0.0:
+                        # K fluorescence of the absorber: that share of the absorbed weight leaves
+                        # isotropically from here (next-event estimate now, transported later)
+                        wf = w * (s_tot - s_inc - s_coh) / s_tot * fl_yield[m]
+                        r = _rand(state)
+                        k = 0
+                        while fl_cdf[m, k] < r:
+                            k += 1
+                        ef = fl_e[m, k]
+                        _mu_all(l_tot, ef, mu2)
+                        kff = _kf(l_kf, ef)
+                        for q in range(npnt):
+                            _in_sphere(state, pts, rad, q, tgt)
+                            dist = 0.0
+                            for c in range(3):
+                                v[c] = tgt[c] - p[c]
+                                dist += v[c] * v[c]
+                            dist = math.sqrt(dist)
+                            for c in range(3):
+                                v[c] /= dist
+                            _chords(lo, hi, bmat, p, v, dist, acc)
+                            tau_f = 0.0
+                            for mm in range(nm):
+                                tau_f += acc[mm] * mu2[mm]
+                            if tau_f < TAU_CUT:
+                                tally[q] += wf * math.exp(-tau_f) * kff / (4.0 * math.pi * max(dist, rmin) ** 2)
+                        if ns < SMAX:
+                            cz = 2 * _rand(state) - 1
+                            ph = 2 * math.pi * _rand(state)
+                            sz = math.sqrt(1 - cz * cz)
+                            sp[ns, 0], sp[ns, 1], sp[ns, 2] = p[0], p[1], p[2]
+                            su[ns, 0], su[ns, 1], su[ns, 2] = sz * math.cos(ph), sz * math.sin(ph), cz
+                            se[ns], sw[ns] = ef, wf
+                            ns += 1
+                    w *= (s_inc + s_coh) / s_tot
+                    f_inc = s_inc / (s_inc + s_coh)
+                    kf0 = _kf(l_kf, e)
+                    # next-event estimate to a uniform point inside every tally sphere
+                    for q in range(npnt):
+                        _in_sphere(state, pts, rad, q, tgt)
+                        dist = 0.0
+                        for c in range(3):
+                            v[c] = tgt[c] - p[c]
+                            dist += v[c] * v[c]
+                        dist = math.sqrt(dist)
+                        for c in range(3):
+                            v[c] /= dist
+                        _chords(lo, hi, bmat, p, v, dist, acc)
+                        # mu_min[m] bounds every energy's coefficient from below, so a path whose
+                        # optical depth exceeds TAU_CUT even at mu_min contributes < exp(-TAU_CUT)
+                        tau_lb = 0.0
+                        for mm in range(nm):
+                            tau_lb += acc[mm] * mu_min[mm]
+                        if tau_lb > TAU_CUT:
+                            continue
+                        tau0 = 0.0
+                        for mm in range(nm):
+                            tau0 += acc[mm] * mu[mm]
+                        cos_t = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+                        e1 = e / (1 + e / 511.0 * (1 - cos_t))
+                        theta = math.acos(max(-1.0, min(1.0, cos_t)))
+                        fi, ff = _fidx(e1)
+                        tau1 = 0.0
+                        for mm in range(nm):
+                            if acc[mm] > 0.0:
+                                tau1 += acc[mm] * math.exp(l_tot[mm, fi] + ff * (l_tot[mm, fi + 1] - l_tot[mm, fi]))
+                        k_inc = f_inc * _pdf_at(pdf_inc, m, i, f, theta) * math.exp(-tau1) * _kf(l_kf, e1)
+                        k_coh = (1 - f_inc) * _pdf_at(pdf_coh, m, i, f, theta) * math.exp(-tau0) * kf0
+                        tally[q] += w * (k_inc + k_coh) / max(dist, rmin) ** 2
+                    # scatter
+                    if _rand(state) < f_inc:
+                        theta = _sample_theta(cdf_inc, m, i, f, _rand(state))
+                        cos_t = math.cos(theta)
+                        e = e / (1 + e / 511.0 * (1 - cos_t))
+                    else:
+                        theta = _sample_theta(cdf_coh, m, i, f, _rand(state))
+                        cos_t = math.cos(theta)
+                    _rotate(u, cos_t, 2 * math.pi * _rand(state), u2)
+                    u[0], u[1], u[2] = u2[0], u2[1], u2[2]
+                    if e < E_MIN:
+                        break
+                    if w < w_min * ysum:
+                        if _rand(state) < 0.1:
+                            w *= 10.0
+                        else:
+                            break
+                if ns == 0:
+                    break
+                ns -= 1
+                for c in range(3):
+                    p[c], u[c] = sp[ns, c], su[ns, c]
+                e, w = se[ns], sw[ns]
         for q in range(npnt):
             out[bt, q] = tally[q] * KEV_TO_J * 1e3 / per_batch   # Gy per decay (J/g -> J/kg)
     return out
@@ -486,6 +567,6 @@ class Room:
         per = max(1, int(n // n_batches))
         res = _run(self.lo, self.hi, self.bmat, self.wlo, self.whi, t["l_inc"], t["l_coh"], t["l_pe"], t["edges"], t["l_tot"],
                    np.exp(t["l_tot"].min(1)), t["l_kf"], t["pdf_inc"], t["cdf_inc"], t["pdf_coh"], t["cdf_coh"],
-                   np.array(src_m, float) * 100.0, e, cdf, float(y.sum()), np.array(pts_m, float) * 100.0,
+                   *t["fl"], np.array(src_m, float) * 100.0, e, cdf, float(y.sum()), np.array(pts_m, float) * 100.0,
                    np.array(radii_m, float) * 100.0, rmin_cm, n_batches, per, seed, w_min)
         return res.mean(0), res.std(0, ddof=1) / math.sqrt(n_batches)
