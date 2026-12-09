@@ -170,7 +170,7 @@ def test_report_builds():
     from shieldlab.report import report as rpt
     st = src.diagnostic_source("chest_room", 200, 2.0, 1.5, kvp=125)
     goal = reg.design_goal("NCRP", "uncontrolled", 1.0)
-    barrier = ba.Barrier().add("lead", 2.0).add("concrete", 100.0)
+    barrier = ba.Barrier().add("lead", 2.0).add("concrete", 100.0).add("gypsum", 16.0)  # 3 layers: REVIEW
     ev = solver.evaluate(st, barrier, goal)
     html = rpt.build_html(source=st, barrier=barrier, goal=goal, evaluation=ev,
                           inputs={"Modality": "chest"}, prepared_by="Abdelaziz Habib")

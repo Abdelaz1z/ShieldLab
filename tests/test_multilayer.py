@@ -250,13 +250,33 @@ def _evaluate(barrier, kvp=100):
     return solver.evaluate(source, barrier, reg.design_goal("NCRP", "uncontrolled"))
 
 
-def test_mixed_barrier_still_needs_model_review_and_reports_the_envelope():
+def test_mc_validated_mixed_barrier_needs_no_model_review_but_reports_the_envelope():
+    """Lead + concrete at 100 kVp is inside the slab-MC study: the gate is lifted."""
     evaluation = _evaluate(ba.Barrier().add("lead", 1).add("concrete", 100))
+    reasons = " ".join(evaluation.verdict.review_reasons)
+    assert "Mixed-material" not in reasons
+    assert any("multilayer envelope" in note for note in evaluation.notes)
+
+
+@pytest.mark.parametrize("barrier, kvp", [
+    (ba.Barrier().add("lead", 1).add("plate_glass", 10), 100),               # material not studied
+    (ba.Barrier().add("lead", 1).add("concrete", 100).add("steel", 2), 100),  # three layers
+    (ba.Barrier().add("lead", 1).add("concrete", 100), 50),                  # kVp not studied
+])
+def test_mixed_barrier_outside_the_mc_study_still_needs_model_review(barrier, kvp):
+    evaluation = _evaluate(barrier, kvp)
     reasons = " ".join(evaluation.verdict.review_reasons)
     assert "Mixed-material" in reasons
     assert "equivalent-thickness envelope" in reasons
-    assert any("multilayer envelope" in note for note in evaluation.notes)
     assert not evaluation.verdict.acceptable
+
+
+def test_mammography_and_megavoltage_mixed_barriers_still_need_model_review():
+    for beam in (bm.Beam(kind=bm.KIND_DIAGNOSTIC, distribution="mammography"),
+                 bm.Beam(kind=bm.KIND_MEGAVOLTAGE, mv_energy="6 MV")):
+        source = src.SourceTerm("x", "mGy/week", "week", [src.Component("primary", 1.0, beam)])
+        reasons = solver.model_review_reasons(source, ba.Barrier().add("lead", 1).add("concrete", 100))
+        assert any("Mixed-material" in r for r in reasons)
 
 
 def test_single_material_evaluation_has_no_envelope_note():

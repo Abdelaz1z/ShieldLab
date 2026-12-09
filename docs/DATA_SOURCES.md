@@ -162,9 +162,13 @@ never below the product, so every mixed-barrier dose is the same or higher than 
 **Transport check.** The combination rule was checked against the slab Monte Carlo
 below (460 two-layer cases). It is order-blind and was up to 4.9 % below transport for x
 rays through a dense layer followed by a lighter one; those barriers now carry a ×1.15
-margin (`DENSE_FIRST_XRAY_MARGIN`), and every case is then at or above transport. It is not
-validated against measurement, so a mixed barrier still asks for qualified review
-(`solver.model_review_reasons`); the result is reported with the envelope factor
+margin (`DENSE_FIRST_XRAY_MARGIN`), and every case is then at or above transport. Inside
+that study's domain — two layers of lead, gypsum, concrete or steel, with 60–150 kVp x
+rays (NCRP 147 workload distributions except mammography) or Tc-99m, Lu-177, I-131,
+F-18 — a mixed barrier no longer asks for model review (owner decision, 2026-12-09).
+Any other mixed barrier (more layers, other materials, mammography, megavoltage,
+other nuclides) still does (`solver.model_review_reasons`). Neither is validated
+against measurement. The result is reported with the envelope factor
 (`Evaluation.notes`). Tests: `tests/test_multilayer.py`, `tests/test_slab_mc.py`.
 
 ## Monte Carlo check of mixed barriers — `multilayer_mc.json`
