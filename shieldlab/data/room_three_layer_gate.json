@@ -1,0 +1,427 @@
+{
+ "_provenance": {
+  "generator": "tools/gate_room_layers/layers.py",
+  "gate": "opengate 10.1.2 (Geant4 11.4), G4EmStandardPhysics_option4, analog, fluorescence on (de-excitation ignores cuts), photon production cut 0.1 mm, electron/positron 1 m",
+  "shieldlab": "shieldlab/room/transport_mc.py at Geant4 densities, same boxes and spheres",
+  "tally": "air sphere r = 0.25 m, 0.3 m beyond the outer face, 1 m high; kerma = track length x E x mu_en/rho(air)",
+  "room": "5 x 4 x 2.8 m, 200 mm concrete slabs, source (2.0, 1.5, 1.0) m, no openings"
+ },
+ "rows": [
+  {
+   "nuclide": "Tc-99m",
+   "wall": "Wall N",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     1.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 2.4171563028486762e-21,
+   "gate_rel_se": 0.023001630950600465,
+   "gate_hits": 2555,
+   "shieldlab_gy": 2.49748587624833e-21,
+   "shieldlab_rel_se": 0.06114887459785719,
+   "shieldlab_uncollided_gy": 5.686525302086306e-22,
+   "ratio": 1.03323309018328,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Tc-99m",
+   "wall": "Wall E",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "lead",
+     0.5
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 6.658951248773931e-20,
+   "gate_rel_se": 0.005142880706082426,
+   "gate_hits": 65312,
+   "shieldlab_gy": 6.49003262120163e-20,
+   "shieldlab_rel_se": 0.013374557356421507,
+   "shieldlab_uncollided_gy": 2.769888390849068e-20,
+   "ratio": 0.9746328481375497,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Tc-99m",
+   "wall": "Wall S",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "steel",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 6.295631609200775e-20,
+   "gate_rel_se": 0.0060795723249156405,
+   "gate_hits": 61248,
+   "shieldlab_gy": 6.31147210939529e-20,
+   "shieldlab_rel_se": 0.01730522626309905,
+   "shieldlab_uncollided_gy": 1.1712055124745542e-20,
+   "ratio": 1.002516109769092,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Tc-99m",
+   "wall": "Wall W",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "steel",
+     2.0
+    ],
+    [
+     "concrete",
+     100
+    ]
+   ],
+   "gate_gy": 5.876882483492344e-20,
+   "gate_rel_se": 0.004099000709297554,
+   "gate_hits": 61381,
+   "shieldlab_gy": 5.916663858498028e-20,
+   "shieldlab_rel_se": 0.018847457649014677,
+   "shieldlab_uncollided_gy": 8.711063093622712e-21,
+   "ratio": 1.0067691288906024,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Lu-177",
+   "wall": "Wall N",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     1.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 3.959368643259412e-21,
+   "gate_rel_se": 0.01048423977153413,
+   "gate_hits": 12505,
+   "shieldlab_gy": 3.753589209583468e-21,
+   "shieldlab_rel_se": 0.033545391220912865,
+   "shieldlab_uncollided_gy": 1.2021454425575537e-21,
+   "ratio": 0.9480272103416612,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Lu-177",
+   "wall": "Wall E",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "lead",
+     0.5
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 3.3142640367694843e-20,
+   "gate_rel_se": 0.003751360226582549,
+   "gate_hits": 109653,
+   "shieldlab_gy": 3.242657421416374e-20,
+   "shieldlab_rel_se": 0.01223733829190615,
+   "shieldlab_uncollided_gy": 1.6398756636629182e-20,
+   "ratio": 0.9783944143982846,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Lu-177",
+   "wall": "Wall S",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "steel",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 2.802060884154523e-20,
+   "gate_rel_se": 0.0034061224425443516,
+   "gate_hits": 101731,
+   "shieldlab_gy": 2.77973751172265e-20,
+   "shieldlab_rel_se": 0.015798243626506198,
+   "shieldlab_uncollided_gy": 5.611455414668146e-21,
+   "ratio": 0.9920332307702128,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "Lu-177",
+   "wall": "Wall W",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "steel",
+     2.0
+    ],
+    [
+     "concrete",
+     100
+    ]
+   ],
+   "gate_gy": 2.2515843075071856e-20,
+   "gate_rel_se": 0.003886716263992929,
+   "gate_hits": 91221,
+   "shieldlab_gy": 2.148294827736544e-20,
+   "shieldlab_rel_se": 0.016724020598062314,
+   "shieldlab_uncollided_gy": 3.963848579054735e-21,
+   "ratio": 0.9541258662061839,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "I-131",
+   "wall": "Wall N",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 1.4699599799777797e-19,
+   "gate_rel_se": 0.006110791330875406,
+   "gate_hits": 36250,
+   "shieldlab_gy": 1.4549567039079734e-19,
+   "shieldlab_rel_se": 0.019463927044941105,
+   "shieldlab_uncollided_gy": 5.622620131130381e-20,
+   "ratio": 0.9897934118791226,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "I-131",
+   "wall": "Wall E",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "lead",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 4.420164166917908e-19,
+   "gate_rel_se": 0.0026758154904291307,
+   "gate_hits": 108775,
+   "shieldlab_gy": 4.354858676910231e-19,
+   "shieldlab_rel_se": 0.01656362215666699,
+   "shieldlab_uncollided_gy": 2.569073499689153e-19,
+   "ratio": 0.9852255510108774,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "I-131",
+   "wall": "Wall S",
+   "layers": [
+    [
+     "concrete",
+     150
+    ],
+    [
+     "steel",
+     10.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 2.3481002573001795e-19,
+   "gate_rel_se": 0.004300958647142279,
+   "gate_hits": 76085,
+   "shieldlab_gy": 2.407622731752468e-19,
+   "shieldlab_rel_se": 0.03611328903935195,
+   "shieldlab_uncollided_gy": 4.3371092873664254e-20,
+   "ratio": 1.0253492048592197,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "I-131",
+   "wall": "Wall W",
+   "layers": [
+    [
+     "steel",
+     6.0
+    ],
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     2.0
+    ]
+   ],
+   "gate_gy": 2.442721704027298e-19,
+   "gate_rel_se": 0.004698234186445675,
+   "gate_hits": 57479,
+   "shieldlab_gy": 2.487592401646032e-19,
+   "shieldlab_rel_se": 0.021049126450990052,
+   "shieldlab_uncollided_gy": 9.746771205560737e-20,
+   "ratio": 1.018369140268724,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "F-18",
+   "wall": "Wall N",
+   "layers": [
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 6.28806425982087e-19,
+   "gate_rel_se": 0.004066651464257646,
+   "gate_hits": 68759,
+   "shieldlab_gy": 6.246978545475969e-19,
+   "shieldlab_rel_se": 0.021261343115377272,
+   "shieldlab_uncollided_gy": 2.4175544891921793e-19,
+   "ratio": 0.9934660791227232,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "F-18",
+   "wall": "Wall E",
+   "layers": [
+    [
+     "gypsum",
+     16
+    ],
+    [
+     "lead",
+     3.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 1.6396245011017744e-18,
+   "gate_rel_se": 0.0025632862656960304,
+   "gate_hits": 168189,
+   "shieldlab_gy": 1.6334502608740757e-18,
+   "shieldlab_rel_se": 0.01054621670149067,
+   "shieldlab_uncollided_gy": 9.883618631628665e-19,
+   "ratio": 0.9962343571814463,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "F-18",
+   "wall": "Wall S",
+   "layers": [
+    [
+     "concrete",
+     150
+    ],
+    [
+     "steel",
+     10.0
+    ],
+    [
+     "gypsum",
+     16
+    ]
+   ],
+   "gate_gy": 8.463365567325999e-19,
+   "gate_rel_se": 0.00326343095794294,
+   "gate_hits": 119382,
+   "shieldlab_gy": 8.39458732845161e-19,
+   "shieldlab_rel_se": 0.016772875036121626,
+   "shieldlab_uncollided_gy": 1.6896614070331423e-19,
+   "ratio": 0.9918734174570082,
+   "gate_primaries": 200000000
+  },
+  {
+   "nuclide": "F-18",
+   "wall": "Wall W",
+   "layers": [
+    [
+     "steel",
+     6.0
+    ],
+    [
+     "concrete",
+     100
+    ],
+    [
+     "lead",
+     2.0
+    ]
+   ],
+   "gate_gy": 9.844480660978061e-19,
+   "gate_rel_se": 0.0033772146403772876,
+   "gate_hits": 100849,
+   "shieldlab_gy": 9.69210849422441e-19,
+   "shieldlab_rel_se": 0.01651290893716607,
+   "shieldlab_uncollided_gy": 3.9529317479249133e-19,
+   "ratio": 0.9845220716052976,
+   "gate_primaries": 200000000
+  }
+ ]
+}

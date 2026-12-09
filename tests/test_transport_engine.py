@@ -172,3 +172,14 @@ def test_a_third_layer_lowers_the_transported_dose(monkeypatch):
     d.wall("N").material3, d.wall("N").thickness3_mm = "steel", 10.0
     three = {r.label: r for r in te.TransportEngine(d).evaluate_all()[0]}
     assert three["Wall N"].B_achieved < 0.8 * two["Wall N"].B_achieved
+
+
+def test_lead_k_fluorescence_data_is_loaded():
+    """Pb K x rays (xraydb via data/k_fluorescence.json): edge 88.0 keV, P_K * omega_K = 0.771."""
+    from shieldlab.room import transport_mc as tm
+    edge, yld, fe, fcdf = tm.fluorescence_arrays(["air", "lead", "concrete"])
+    assert edge[1] == pytest.approx(88.005, abs=1e-3)
+    assert yld[1] == pytest.approx((4.731 - 1) / 4.731 * 0.977791, rel=1e-6)
+    assert fe[1, 0] == pytest.approx(74.97) and fcdf[1, -1] == 1.0
+    assert math.isinf(edge[0]) and math.isinf(edge[2]) and yld[0] == yld[2] == 0.0
+    assert tm.fluorescence_arrays(["lead"], enabled=False)[1][0] == 0.0

@@ -69,42 +69,18 @@ E_MAX_KEV = _table_limit() if tm.TABLES.exists() else 0.0
 
 
 def k_fluorescence(material: str) -> tuple[float, float, list[tuple[float, float]]]:
-    """(K edge keV, P_K * omega_K, [(line keV, relative intensity)]) for a pure-element material.
-
-    P_K = (J - 1) / J is the K-shell share of photoabsorption above the edge (jump ratio J).
-    """
-    import xraydb   # development dependency (requirements-dev.txt)
-
-    element = K_FLUORESCENT[material]
-    edge = xraydb.xray_edge(element, "K")
-    lines = [(line.energy / 1000.0, line.intensity) for line in xraydb.xray_lines(element, "K").values()]
-    lines = sorted(lines, key=lambda t: -t[1])[:N_LINES]
-    p_k = (edge.jump_ratio - 1.0) / edge.jump_ratio
-    return edge.energy / 1000.0, p_k * edge.fyield, lines
+    """(K edge keV, P_K * omega_K, [(line keV, relative intensity)]) for a pure-element material,
+    from data/k_fluorescence.json (tools/derive_k_fluorescence.py, xraydb)."""
+    if material not in K_FLUORESCENT:
+        raise KeyError(material)
+    return tm.k_fluorescence(material)
 
 
 def _fluorescence_arrays(materials: Sequence[str], fluorescence: bool):
-    n = len(materials)
-    edge = np.full(n, np.inf)
-    yld = np.zeros(n)
-    fe = np.zeros((n, N_LINES))
-    fcdf = np.ones((n, N_LINES))
-    for m, name in enumerate(materials):
-        if name in K_FLUORESCENT:
-            if not fluorescence:
-                continue
-            e_k, y, lines = k_fluorescence(name)
-            edge[m], yld[m] = e_k, y
-            w = np.array([i for _, i in lines])
-            fe[m, :len(lines)] = [e for e, _ in lines]
-            fcdf[m, :len(lines)] = np.cumsum(w) / w.sum()
-            fcdf[m, len(lines) - 1:] = 1.0
-        elif name not in NO_K_FLUORESCENCE:
+    for name in materials:
+        if name not in K_FLUORESCENT and name not in NO_K_FLUORESCENCE:
             raise ValueError(f"K fluorescence of {name!r} is not modelled; it is not supported here")
-    return edge, yld, fe, fcdf
-
-
-N_EDGES = tm.N_EDGES
+    return tm.fluorescence_arrays(list(materials), fluorescence)
 
 
 _edge_array = tm.edge_array
