@@ -37,6 +37,7 @@ LOG_E_MIN, LOG_E_MAX = math.log(E_MIN), math.log(E_MAX)
 E_GRID = np.exp(np.linspace(LOG_E_MIN, LOG_E_MAX, N_E))
 THETA = np.linspace(0.0, math.pi, N_THETA)
 TAU_CUT = 40.0
+N_EDGES = 6
 AIR_ID = 0
 HC_KEV_ANGSTROM = 12.39842
 
@@ -97,7 +98,24 @@ def load_tables(densities: dict) -> dict:
     (pdf_inc, cdf_inc), (pdf_coh, cdf_coh) = _angular_tables(raw["s"][rows], raw["f2"][rows], raw["x"])
     return dict(l_inc=raw["l_inc"][rows] + log_rho, l_coh=raw["l_coh"][rows] + log_rho,
                 l_pe=raw["l_pe"][rows] + log_rho, l_tot=raw["l_tot"][rows] + log_rho, l_kf=raw["l_kf"],
-                pdf_inc=pdf_inc, cdf_inc=cdf_inc, pdf_coh=pdf_coh, cdf_coh=cdf_coh)
+                pdf_inc=pdf_inc, cdf_inc=cdf_inc, pdf_coh=pdf_coh, cdf_coh=cdf_coh,
+                edges=edge_array(list(densities)))
+
+
+def edge_array(materials) -> np.ndarray:
+    """Absorption edges (keV) inside the table range, per material, from materials.json; 0 = none.
+
+    The partial tables sit on a 1.6 %-spaced grid (Pb K edge 88.0 keV between 87.03 and
+    88.43 keV); `_log_pe` uses these edges so mu_pe is never interpolated across one."""
+    from shieldlab import data_loader as dl
+
+    library = dl.materials()["materials"]
+    out = np.zeros((len(materials), N_EDGES))
+    for m, name in enumerate(materials):
+        edges = [1000.0 * e for e in (library.get(name) or {}).get("absorption_edges_MeV") or []
+                 if E_MIN < 1000.0 * e < E_MAX]
+        out[m, :len(edges)] = sorted(edges)[:N_EDGES]
+    return out
 
 
 # ------------------------------------------------------------------ numba kernels
@@ -126,6 +144,22 @@ def _eidx(e):
 def _lerp(ltab, m, i, f):
     """Log-log interpolation in a table of logarithms."""
     return math.exp(ltab[m, i] + f * (ltab[m, i + 1] - ltab[m, i]))
+
+
+@_njit()
+def _log_pe(l_pe, edges, m, i, f, e):
+    """ln mu_pe, log-log in the table, but never interpolated across an absorption edge: inside a
+    grid interval that holds an edge, extrapolate from the two points on the photon's side."""
+    lo = math.exp(LOG_E_MIN + i * (LOG_E_MAX - LOG_E_MIN) / (N_E - 1))
+    hi = math.exp(LOG_E_MIN + (i + 1) * (LOG_E_MAX - LOG_E_MIN) / (N_E - 1))
+    for k in range(edges.shape[1]):
+        edge = edges[m, k]
+        if lo < edge <= hi:
+            if e < edge and i >= 1:
+                return l_pe[m, i] + f * (l_pe[m, i] - l_pe[m, i - 1])
+            if e >= edge and i + 2 < N_E:
+                return l_pe[m, i + 1] + (f - 1.0) * (l_pe[m, i + 2] - l_pe[m, i + 1])
+    return l_pe[m, i] + f * (l_pe[m, i + 1] - l_pe[m, i])
 
 
 @_njit()
@@ -306,7 +340,7 @@ def _in_sphere(state, pts, rad, q, out):
 
 
 @_njit(parallel=True)
-def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, l_tot, mu_min, l_kf, pdf_inc, cdf_inc, pdf_coh, cdf_coh,
+def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, edges, l_tot, mu_min, l_kf, pdf_inc, cdf_inc, pdf_coh, cdf_coh,
          src, line_e, line_cdf, ysum, pts, rad, rmin, n_batches, per_batch, seed, w_min):
     nm = l_tot.shape[0]
     npnt = pts.shape[0]
@@ -345,7 +379,7 @@ def _run(lo, hi, bmat, wlo, whi, l_inc, l_coh, l_pe, l_tot, mu_min, l_kf, pdf_in
                 i, f = _eidx(e)
                 s_inc = _lerp(l_inc, m, i, f)
                 s_coh = _lerp(l_coh, m, i, f)
-                s_tot = s_inc + s_coh + _lerp(l_pe, m, i, f)
+                s_tot = s_inc + s_coh + math.exp(_log_pe(l_pe, edges, m, i, f, e))
                 w *= (s_inc + s_coh) / s_tot
                 f_inc = s_inc / (s_inc + s_coh)
                 kf0 = _kf(l_kf, e)
@@ -445,7 +479,7 @@ class Room:
         cdf = np.cumsum(y) / y.sum()
         cdf[-1] = 1.0
         per = max(1, int(n // n_batches))
-        res = _run(self.lo, self.hi, self.bmat, self.wlo, self.whi, t["l_inc"], t["l_coh"], t["l_pe"], t["l_tot"],
+        res = _run(self.lo, self.hi, self.bmat, self.wlo, self.whi, t["l_inc"], t["l_coh"], t["l_pe"], t["edges"], t["l_tot"],
                    np.exp(t["l_tot"].min(1)), t["l_kf"], t["pdf_inc"], t["cdf_inc"], t["pdf_coh"], t["cdf_coh"],
                    np.array(src_m, float) * 100.0, e, cdf, float(y.sum()), np.array(pts_m, float) * 100.0,
                    np.array(radii_m, float) * 100.0, rmin_cm, n_batches, per, seed, w_min)

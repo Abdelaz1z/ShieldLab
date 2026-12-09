@@ -104,20 +104,10 @@ def _fluorescence_arrays(materials: Sequence[str], fluorescence: bool):
     return edge, yld, fe, fcdf
 
 
-N_EDGES = 6
+N_EDGES = tm.N_EDGES
 
 
-def _edge_array(materials: Sequence[str]) -> np.ndarray:
-    """Absorption edges (keV) inside the table range, per material, from materials.json; 0 = none."""
-    from shieldlab import data_loader as dl
-
-    library = dl.materials()["materials"]
-    out = np.zeros((len(materials), N_EDGES))
-    for m, name in enumerate(materials):
-        edges = [1000.0 * e for e in (library.get(name) or {}).get("absorption_edges_MeV", [])
-                 if tm.E_MIN < 1000.0 * e < E_MAX_KEV]
-        out[m, :len(edges)] = sorted(edges)[:N_EDGES]
-    return out
+_edge_array = tm.edge_array
 
 
 _TABLE_CACHE: dict = {}
@@ -134,20 +124,7 @@ def _tables(densities: dict, fluorescence: bool) -> dict:
 
 
 # ------------------------------------------------------------------ numba kernels
-@tm._njit()
-def _log_pe(l_pe, edges, m, i, f, e):
-    """ln mu_pe, log-log in the table, but never interpolated across an absorption edge: inside a
-    grid interval that holds an edge, extrapolate from the two points on the photon's side."""
-    lo = math.exp(tm.LOG_E_MIN + i * (tm.LOG_E_MAX - tm.LOG_E_MIN) / (tm.N_E - 1))
-    hi = math.exp(tm.LOG_E_MIN + (i + 1) * (tm.LOG_E_MAX - tm.LOG_E_MIN) / (tm.N_E - 1))
-    for k in range(edges.shape[1]):
-        edge = edges[m, k]
-        if lo < edge <= hi:
-            if e < edge and i >= 1:
-                return l_pe[m, i] + f * (l_pe[m, i] - l_pe[m, i - 1])
-            if e >= edge and i + 2 < tm.N_E:
-                return l_pe[m, i + 1] + (f - 1.0) * (l_pe[m, i + 2] - l_pe[m, i + 1])
-    return l_pe[m, i] + f * (l_pe[m, i + 1] - l_pe[m, i])
+_log_pe = tm._log_pe
 
 
 @tm._njit()
