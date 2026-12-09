@@ -83,6 +83,11 @@ def kerma_factor(e_kev: float) -> float:
     return math.exp(np.interp(x, np.arange(N_F), l_kf))
 
 
+def table_names() -> list:
+    """Materials with cross-section tables (air included)."""
+    return [str(n) for n in np.load(TABLES)["names"]]
+
+
 def load_tables(densities: dict) -> dict:
     """Linear coefficients (1/cm, as logarithms) and angular tables for {material: density g/cm3};
     air must come first."""

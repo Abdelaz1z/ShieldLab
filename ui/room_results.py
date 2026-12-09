@@ -831,13 +831,14 @@ def _render_transport_check(assessment: RoomAssessment) -> None:
         if not transport_engine.available():
             st.info(i18n.t("mc_unavailable"))
             return
-        # the transport tier builds each wall from its first two layers only
-        three_layer_walls = [wall.id for wall in assessment.design.walls if len(wall.back_layers()) > 1]
-        if three_layer_walls:
-            st.info(i18n.t("mc_three_layers", walls=", ".join(three_layer_walls)))
+        designed = _designed_layers(assessment)
+        missing = transport_engine.untransportable_walls(assessment.design, designed)
+        if missing:
+            st.info(i18n.t("mc_no_transport_data", walls="; ".join(
+                f"{wall}: {', '.join(materials)}" for wall, materials in missing.items())))
             return
         design_json = assessment.design.to_json()
-        layers_json = json.dumps(_designed_layers(assessment))
+        layers_json = json.dumps(designed)
         signature = design_json + layers_json
         if st.button(i18n.t("compute_mc"), key="transport_btn", help=i18n.t("compute_mc_help")):
             st.session_state._transport_sig = signature
