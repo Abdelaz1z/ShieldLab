@@ -133,3 +133,42 @@ def test_photoabsorption_keeps_the_pb_k_edge_sharp():
     assert mu_pe(88.1) / mu_pe(87.9) > 3.5
     assert mu_pe(88.1) > mu_pe(88.3) > mu_pe(88.6)
     assert not t["edges"][0].any()                 # air: no edge in range
+
+
+def test_three_layer_wall_is_built_whole():
+    """Every declared layer is transported, inner face first; the point sits beyond all of them."""
+    d = _design()
+    d.wall("N").material3, d.wall("N").thickness3_mm = "gypsum", 16.0
+    room = te.build_room(d)
+    assert te.wall_layers(d.wall("N")) == [("concrete", 200.0), ("lead", 4.0), ("gypsum", 16.0)]
+    pts = {p.label: p.xyz for p in room.points}
+    assert pts["Wall N"][1] == pytest.approx(4.0 + 0.220 + 0.3)
+    gypsum = [b for b in room.boxes if b.material == "gypsum"]
+    assert gypsum and all(b.lo[1] == pytest.approx(4.204) and b.hi[1] == pytest.approx(4.220)
+                          for b in gypsum)
+    assert room.densities["gypsum"] == pytest.approx(0.8)
+
+
+def test_third_layer_counts_only_behind_a_second():
+    d = _design()
+    d.wall("S").material3, d.wall("S").thickness3_mm = "gypsum", 16.0      # S has no second layer
+    assert te.wall_layers(d.wall("S")) == [("concrete", 200.0)]
+
+
+def test_walls_without_transport_data_are_named():
+    d = _design()
+    assert te.untransportable_walls(d) == {}
+    d.wall("N").material3, d.wall("N").thickness3_mm = "wood", 20.0
+    assert te.untransportable_walls(d) == {"N": ["wood"]}
+    assert te.untransportable_walls(d, {"N": [("lead", 5.0)]}) == {}       # Design mode rebuilds N
+
+
+@needs_numba
+def test_a_third_layer_lowers_the_transported_dose(monkeypatch):
+    monkeypatch.setattr(te, "MAX_HISTORIES", 64 * 160)
+    monkeypatch.setattr(te, "CHUNK", 64 * 160)
+    d = _design()
+    two = {r.label: r for r in te.TransportEngine(d).evaluate_all()[0]}
+    d.wall("N").material3, d.wall("N").thickness3_mm = "steel", 10.0
+    three = {r.label: r for r in te.TransportEngine(d).evaluate_all()[0]}
+    assert three["Wall N"].B_achieved < 0.8 * two["Wall N"].B_achieved

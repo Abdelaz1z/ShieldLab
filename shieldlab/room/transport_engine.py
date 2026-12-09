@@ -88,10 +88,27 @@ def kerma_lines(nuclide: str) -> List[Tuple[float, float]]:
 
 # ------------------------------------------------------------------ geometry
 def wall_layers(wall: Wall) -> List[Tuple[str, float]]:
-    layers = [(wall.material1, wall.thickness1_mm)]
-    if wall.material2 and wall.thickness2_mm > 0:
-        layers.append((wall.material2, wall.thickness2_mm))
-    return [(m, t) for m, t in layers if t > 0]
+    """Every declared layer, inner face first (a third layer counts only behind a second)."""
+    return wall.layers()
+
+
+def transport_materials() -> frozenset:
+    """Materials the transport tables hold."""
+    return frozenset(transport_mc.table_names())
+
+
+def untransportable_walls(design: RoomDesign,
+                          layers_by_wall: Optional[Dict[str, list]] = None) -> Dict[str, List[str]]:
+    """{wall id: [materials]} for walls (as `build_room` would build them) with a layer the
+    transport tables do not hold."""
+    known = transport_materials()
+    out = {}
+    for wall in design.walls:
+        layers = (layers_by_wall or {}).get(wall.id, wall_layers(wall))
+        missing = sorted({m for m, _ in layers} - known)
+        if missing:
+            out[wall.id] = missing
+    return out
 
 
 def _thickness_m(layers) -> float:
