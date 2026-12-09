@@ -5,8 +5,8 @@ test_slab_mc.py - the Monte Carlo check of mixed barriers (roadmap item 1).
   reproducible for a seed, refuses energies its tables do not cover, K fluorescence of lead.
 * Its benchmark against the ANS-6.4.3 G-P build-up factors, re-run here at small statistics
   and read back from the committed run (shieldlab/data/multilayer_mc.json).
-* The committed mixed-barrier study: the equivalent-thickness envelope is never below the
-  transported two-layer transmission for x rays, and the product never below it for gamma lines.
+* The committed mixed-barrier studies (two layers: `study`; three layers: `study3`): the app's
+  rule (envelope, x-ray order margin) is never below slab transport; the product often is.
 
 Skips the transport runs without numba. Run: python -m pytest tests/test_slab_mc.py
 """
@@ -173,4 +173,33 @@ def test_committed_study_product_of_broad_beam_curves_understates_gammas_too():
 
 def test_committed_study_statistics_are_tight():
     for r in _part("study"):
+        assert r["mc_rel_se"] < 0.05, r
+
+
+def test_committed_three_layer_study_covers_every_order_and_source():
+    rows = _part("study3")
+    assert len(rows) >= 450
+    assert {r["source"] for r in rows} == {"60 kVp", "80 kVp", "100 kVp", "125 kVp", "150 kVp",
+                                           "Tc-99m", "Lu-177", "I-131", "F-18"}
+    assert all(len(r["layers"]) == 3 for r in rows)
+    assert len({tuple(m for m, _ in r["layers"]) for r in rows}) == 30
+
+
+def test_committed_three_layer_study_app_rule_covers_every_case():
+    """The app's rule on three layers: envelope (x rays x DENSE_FIRST_XRAY_MARGIN when a dense
+    layer leads) at or above slab transport in every case -- what lifts the REVIEW gate."""
+    for r in _part("study3"):
+        if r["kind"] == "xray":
+            assert r["envelope_margin"] == (ba.DENSE_FIRST_XRAY_MARGIN if ba.dense_first(r["layers"]) else 1.0)
+        assert r["envelope"] >= r["mc"] * (1.0 - 3.0 * r["mc_rel_se"]), r
+
+
+def test_committed_three_layer_study_product_understates():
+    rows = _part("study3")
+    for kind in ("xray", "gamma"):
+        assert min(r["product_over_mc"] for r in rows if r["kind"] == kind) < 0.8
+
+
+def test_committed_three_layer_study_statistics_are_tight():
+    for r in _part("study3"):
         assert r["mc_rel_se"] < 0.05, r

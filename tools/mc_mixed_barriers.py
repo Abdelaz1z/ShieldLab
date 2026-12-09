@@ -20,7 +20,12 @@ Two parts, both written to shieldlab/data/multilayer_mc.json with their settings
                          front of a lighter one (the app's rule; `envelope_raw` is without it)
             so the comparison isolates the method; spectral-model differences cancel.
 
+--study3    The same comparison for three-layer barriers: every order of three different studied
+            materials and the A-B-A sandwiches in THREE_LAYER_ORDERS, each at a thin and a thick
+            set of thicknesses (THREE_LAYER_SETS). Written to the "study3" rows.
+
 Run:  python tools/mc_mixed_barriers.py --validate --study      # ~3 h on 4 cores
+      python tools/mc_mixed_barriers.py --study3                  # ~3 h on 4 cores
       python tools/mc_mixed_barriers.py --envelope    # recompute the envelope columns only
       python tools/mc_mixed_barriers.py --summary                 # print the committed results
 
@@ -68,6 +73,18 @@ THICKNESS_MM = {
 }
 # Single-material curves for the envelope's inverse: log-spaced in thickness down to a narrow-beam
 # transmission of 1e-10, past every equivalent depth the cases below need.
+# Three-layer barriers: all 24 orders of three different materials, plus sandwiches (a thin sheet
+# between two boards, or two sheets around a core). One thickness per material in each set.
+_MATS = ("lead", "gypsum", "concrete", "steel")
+THREE_LAYER_ORDERS = tuple(itertools.permutations(_MATS, 3)) + (
+    ("gypsum", "lead", "gypsum"), ("concrete", "lead", "concrete"), ("gypsum", "steel", "gypsum"),
+    ("concrete", "steel", "concrete"), ("lead", "gypsum", "lead"), ("steel", "concrete", "steel"))
+THREE_LAYER_SETS = {
+    "xray": ({"lead": 0.5, "gypsum": 16.0, "concrete": 50.0, "steel": 1.0},
+             {"lead": 1.5, "gypsum": 32.0, "concrete": 100.0, "steel": 3.0}),
+    "gamma": ({"lead": 2.0, "gypsum": 16.0, "concrete": 100.0, "steel": 6.0},
+              {"lead": 6.0, "gypsum": 32.0, "concrete": 150.0, "steel": 20.0}),
+}
 CURVE_FLOOR = 1e-10
 CURVE_POINTS = 30          # 12 hid ~1 % of the lead -> gypsum shortfall in interpolation
 CURVE_HISTORIES = 64_000
@@ -206,19 +223,56 @@ def study(n: int = STUDY_HISTORIES) -> list[dict]:
     return rows
 
 
+def study3(n: int = STUDY_HISTORIES) -> list[dict]:
+    rows = []
+    for label, (kind, energy, fluence) in sources().items():
+        t0 = time.time()
+        curves = Curves(energy, fluence, list(_MATS))
+        cache = {}
+
+        def single(layer):
+            if layer not in cache:
+                cache[layer] = mc.slab_transmission([layer], energy, fluence, n=n, seed=SEED)
+            return cache[layer]
+
+        for thick in THREE_LAYER_SETS[kind]:
+            for order in THREE_LAYER_ORDERS:
+                layers = [(m, thick[m]) for m in order]
+                singles = [single(layer) for layer in layers]
+                product = math.prod(x.value for x in singles)
+                if product < CASE_FLOOR:
+                    continue
+                r = mc.slab_transmission(layers, energy, fluence, n=n, seed=SEED)
+                rows.append(dict(
+                    source=label, kind=kind, layers=[list(x) for x in layers],
+                    mc=float(f"{r.value:.6g}"), mc_rel_se=round(r.rel_se, 4),
+                    mc_uncollided=float(f"{r.uncollided:.6g}"),
+                    product=float(f"{product:.6g}"), product_over_mc=round(product / r.value, 4),
+                    **envelope_fields(kind, layers, curves, r.value)))
+        mine = [x for x in rows if x["source"] == label]
+        print(f"  {label:8s} {time.time() - t0:6.1f} s  {len(mine)} cases  "
+              f"env/mc min {min(x['envelope_over_mc'] for x in mine):.3f}  "
+              f"prod/mc min {min(x['product_over_mc'] for x in mine):.3f}", flush=True)
+    return rows
+
+
 def summarize(data: dict) -> None:
     v = data.get("validation", [])
     if v:
         r = [x["ratio"] for x in v]
         print(f"G-P benchmark: {len(v)} points, MC/G-P {min(r):.3f}-{max(r):.3f}")
-    s = data.get("study", [])
+    for key in ("study", "study3"):
+        _summarize_rows(key, data.get(key, []))
+
+
+def _summarize_rows(key: str, s: list[dict]) -> None:
     for kind in ("xray", "gamma"):
         rows = [x for x in s if x["kind"] == kind]
         if not rows:
             continue
         env = min(rows, key=lambda x: x["envelope_over_mc"])
         prod = min(rows, key=lambda x: x["product_over_mc"])
-        print(f"{kind}: {len(rows)} two-layer cases")
+        print(f"{key} {kind}: {len(rows)} cases")
         print(f"  envelope/MC min {env['envelope_over_mc']:.3f} ({env['source']}, {env['layers']}, "
               f"MC rel. s.e. {env['mc_rel_se']:.3f})")
         print(f"  product/MC  min {prod['product_over_mc']:.3f} ({prod['source']}, {prod['layers']})")
@@ -228,12 +282,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--validate", action="store_true")
     ap.add_argument("--study", action="store_true")
+    ap.add_argument("--study3", action="store_true")
     ap.add_argument("--envelope", action="store_true")
     ap.add_argument("--summary", action="store_true")
     args = ap.parse_args(argv)
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     if args.validate or args.study:
-        data["_provenance"] = {
+        data["_provenance"] = data.get("_provenance", {}) | {
             "generator": "tools/mc_mixed_barriers.py",
             "engine": "shieldlab/physics/slab_mc.py",
             "cross_sections": "shieldlab/data/transport_tables.npz (room tier tables, <= 794.5 keV)",
@@ -251,13 +306,17 @@ def main(argv=None) -> int:
         data["_provenance"]["curve_histories"] = CURVE_HISTORIES
         data["_provenance"]["xray_spectrum"] = "Kramers, 2.5 mm Al (xraydb Elam), 1 keV bins, 10.5 keV to kVp"
         data["_provenance"]["gamma_lines"] = "shieldlab.room.transport_engine.LINES (>= 10 keV)"
+    if args.study3:
+        print("three-layer study")
+        data["study3"] = study3()
+        data["_provenance"]["study3_histories"] = STUDY_HISTORIES
     if args.envelope:
         print("envelope columns")
         data["study"] = reenvelope(data["study"])
     if args.envelope or args.study:
         data["_provenance"]["curve_points"] = CURVE_POINTS
         data["_provenance"]["dense_first_xray_margin"] = ba.DENSE_FIRST_XRAY_MARGIN
-    if args.validate or args.study or args.envelope:
+    if args.validate or args.study or args.study3 or args.envelope:
         OUT.write_text(json.dumps(data, indent=1) + "\n")
     summarize(data)
     return 0

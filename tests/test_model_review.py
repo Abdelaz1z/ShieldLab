@@ -18,8 +18,8 @@ def _case(model):
     if model == "ct":
         source = src.ct_source([src.CTExamWorkload("head", 1200, 30)], 2)
     barrier = ba.Barrier().add("concrete", 300)
-    if model == "mixed":            # three layers: outside the slab-MC-checked set
-        barrier.add("lead", 2).add("gypsum", 16)
+    if model == "mixed":            # four layers: outside the slab-MC-checked set
+        barrier.add("lead", 2).add("gypsum", 16).add("steel", 1)
     if model == "narrow":
         barrier = ba.Barrier().add("brick", 500)
     return source, barrier

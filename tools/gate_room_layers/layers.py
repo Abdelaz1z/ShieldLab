@@ -1,6 +1,6 @@
-"""GATE check of three-layer room walls (see README.md).
+"""GATE check of the room tier on layered walls (see README.md).
 
-Build three-layer room cases, export them for GATE, and run ShieldLab's room transport on the
+Build room cases with walls of one, two or three layers, export them for GATE, and run ShieldLab's room transport on the
 same geometry, materials (Geant4 compositions at their Geant4 densities) and tally spheres."""
 import json, math, sys
 from pathlib import Path
@@ -22,7 +22,21 @@ WALLS = {
               "S": [("concrete", 150), ("steel", 10.0), ("gypsum", 16)],
               "W": [("steel", 6.0), ("concrete", 100), ("lead", 2.0)]},
 }
+# One- and two-layer walls: the original room-tier GATE check, rerun with Pb K fluorescence in both
+# codes (that check used a 1 m photon cut, which suppresses the Pb K x rays in Geant4).
+WALLS_12 = {
+    "thin": {"N": [("lead", 1.0)],
+             "E": [("concrete", 150)],
+             "S": [("concrete", 100), ("lead", 1.0)],
+             "W": [("lead", 0.5), ("gypsum", 16)]},
+    "thick": {"N": [("lead", 3.0)],
+              "E": [("concrete", 200)],
+              "S": [("lead", 2.0), ("concrete", 150)],
+              "W": [("steel", 6.0), ("concrete", 100)]},
+}
 CASES = {"Tc-99m": "thin", "Lu-177": "thin", "I-131": "thick", "F-18": "thick"}
+SETS = {"three": WALLS, "one_two": WALLS_12}
+OUTS = {"three": "room_three_layer_gate.json", "one_two": "room_one_two_layer_gate.json"}
 
 
 def design(walls, nuclide):
@@ -31,16 +45,18 @@ def design(walls, nuclide):
     d.room.width_m, d.room.length_m, d.room.height_m = 5.0, 4.0, 2.8
     d.source.x_m, d.source.y_m = 2.0, 1.5
     for w in d.walls:
-        (w.material1, w.thickness1_mm), (w.material2, w.thickness2_mm), (w.material3, w.thickness3_mm) = walls[w.id]
+        layers = list(walls[w.id]) + [(None, 0.0)] * (3 - len(walls[w.id]))
+        (w.material1, w.thickness1_mm), (w.material2, w.thickness2_mm), (w.material3, w.thickness3_mm) = layers
         w.openings = []
     return d
 
 
-def export(nuclide, n, threads, seed, path):
-    d = design(WALLS[CASES[nuclide]], nuclide)
+def export(nuclide, n, threads, seed, path, walls_set="three"):
+    walls = SETS[walls_set][CASES[nuclide]]
+    d = design(walls, nuclide)
     room = te.build_room(d)
     for w in d.walls:
-        assert te.wall_layers(w) == [(m, float(t)) for m, t in WALLS[CASES[nuclide]][w.id]]
+        assert te.wall_layers(w) == [(m, float(t)) for m, t in walls[w.id]]
     grid = np.geomspace(10, 1600, 400)
     case = dict(
         nuclide=nuclide, labels=[p.label for p in room.points],
@@ -48,15 +64,15 @@ def export(nuclide, n, threads, seed, path):
         source=list(room.source), lines=te.kerma_lines(nuclide), points=[list(p.xyz) for p in room.points],
         radius_m=RADIUS, world_lo=list(room.world_lo), world_hi=list(room.world_hi), n=n, threads=threads,
         seed=seed, kf_energy_keV=grid.tolist(), kf_keV_cm2_g=[tm.kerma_factor(e) for e in grid],
-        walls=WALLS[CASES[nuclide]],
+        walls=walls, walls_set=walls_set,
         # 0.1 mm photon cut: a 1 m cut suppresses Pb K x rays even with de-excitation forced on
         cut_m={"gamma": 1e-4, "electron": 1.0, "positron": 1.0}, fluo=True)
     json.dump(case, open(path, "w"))
     return room
 
 
-def shieldlab(nuclide, n=64 * 20000, seed=5):
-    room = te.build_room(design(WALLS[CASES[nuclide]], nuclide))
+def shieldlab(nuclide, n=64 * 20000, seed=5, walls_set="three"):
+    room = te.build_room(design(SETS[walls_set][CASES[nuclide]], nuclide))
     dens = {m: SIMULATED[m][1] for m in room.densities}
     mc = tm.Room(room.boxes, room.world_lo, room.world_hi, dens)
     lines = te.kerma_lines(nuclide)
@@ -69,10 +85,10 @@ def shieldlab(nuclide, n=64 * 20000, seed=5):
 
 
 NUCLIDES = tuple(CASES)
-OUT = ROOT / "shieldlab" / "data" / "room_three_layer_gate.json"
+DATA = ROOT / "shieldlab" / "data"
 
 
-def compare(folder="."):
+def compare(folder=".", walls_set="three"):
     """Merge gate_<nuclide>.json and sl_<nuclide>.json into the committed results file."""
     folder = Path(folder)
     rows = []
@@ -87,7 +103,7 @@ def compare(folder="."):
                              shieldlab_gy=s, shieldlab_rel_se=sl["se_gy"][q] / s,
                              shieldlab_uncollided_gy=sl["uncollided_gy"][q],
                              ratio=s / g["kerma_gy"], gate_primaries=gate["primaries"]))
-    OUT.write_text(json.dumps(dict(
+    (DATA / OUTS[walls_set]).write_text(json.dumps(dict(
         _provenance=dict(
             generator="tools/gate_room_layers/layers.py",
             gate="opengate 10.1.2 (Geant4 11.4), G4EmStandardPhysics_option4, analog, fluorescence on "
@@ -102,10 +118,17 @@ def compare(folder="."):
 
 
 if __name__ == "__main__":
-    what, nuclide = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else ".")
+    # optional trailing "--set one_two" picks the wall set (default: three-layer walls)
+    args = sys.argv[1:]
+    walls_set = "three"
+    if "--set" in args:
+        i = args.index("--set")
+        walls_set = args[i + 1]
+        del args[i:i + 2]
+    what, nuclide = args[0], (args[1] if len(args) > 1 else ".")
     if what == "compare":
-        compare(nuclide)
+        compare(nuclide, walls_set)
     elif what == "export":
-        export(nuclide, int(float(sys.argv[3])), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6])
+        export(nuclide, int(float(args[2])), int(args[3]), int(args[4]), args[5], walls_set)
     else:
-        json.dump(shieldlab(nuclide), open(sys.argv[3], "w"), indent=1)
+        json.dump(shieldlab(nuclide, walls_set=walls_set), open(args[2], "w"), indent=1)
