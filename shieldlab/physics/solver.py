@@ -51,14 +51,38 @@ class Evaluation:
     notes: List[str] = field(default_factory=list)
 
 
+# Where the mixed-barrier rule was checked against slab Monte Carlo transport
+# (tools/mc_mixed_barriers.py, data/multilayer_mc.json: 460 two-layer cases, every one at
+# or above transport with the x-ray order margin). Outside this domain the REVIEW gate stays.
+MC_VALIDATED_MATERIALS = frozenset({"lead", "gypsum", "concrete", "steel"})
+MC_VALIDATED_NUCLIDES = frozenset({"Tc-99m", "Lu-177", "I-131", "F-18"})
+MC_VALIDATED_KVP = (60, 150)
+
+
+def _mc_validated_beam(beam: bm.Beam) -> bool:
+    if beam.kind == bm.KIND_DIAGNOSTIC:
+        if beam.distribution is not None:
+            return beam.distribution != "mammography"
+        return beam.kvp is not None and MC_VALIDATED_KVP[0] <= beam.kvp <= MC_VALIDATED_KVP[1]
+    return beam.kind == bm.KIND_RADIONUCLIDE and beam.nuclide in MC_VALIDATED_NUCLIDES
+
+
+def mixed_barrier_mc_validated(source: src.SourceTerm, layers) -> bool:
+    """Two layers of the studied materials, for studied x-ray / nuclide sources."""
+    return (len(layers) == 2
+            and {layer.material for layer in layers} <= MC_VALIDATED_MATERIALS
+            and all(_mc_validated_beam(c.beam) for c in source.components))
+
+
 def model_review_reasons(source: src.SourceTerm, barrier: ba.Barrier) -> list[str]:
     reasons = list(source.review_reasons)
     layers = barrier.merge_adjacent().layers
-    if len(layers) > 1:
+    if len(layers) > 1 and not mixed_barrier_mc_validated(source, layers):
         reasons.append("Mixed-material barrier: evaluated with the conservative "
-                       "equivalent-thickness envelope, which is not validated against "
-                       "measurement or transport for inter-layer scatter in this "
-                       "combination.")
+                       "equivalent-thickness envelope, which is validated against slab "
+                       "Monte Carlo only for two layers of lead, gypsum, concrete or steel "
+                       "with 60-150 kVp x rays or Tc-99m, Lu-177, I-131, F-18; not for "
+                       "this combination.")
     uncertain = sorted({layer.material for layer in layers
                         if any(bm.data_path(c.beam, layer.material) != bm.PATH_BROAD
                                for c in source.components)})

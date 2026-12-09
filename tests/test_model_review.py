@@ -18,8 +18,8 @@ def _case(model):
     if model == "ct":
         source = src.ct_source([src.CTExamWorkload("head", 1200, 30)], 2)
     barrier = ba.Barrier().add("concrete", 300)
-    if model == "mixed":
-        barrier.add("lead", 2)
+    if model == "mixed":            # three layers: outside the slab-MC-checked set
+        barrier.add("lead", 2).add("gypsum", 16)
     if model == "narrow":
         barrier = ba.Barrier().add("brick", 500)
     return source, barrier
@@ -57,6 +57,17 @@ def test_numerical_failure_stays_fail_when_model_also_needs_review():
     assert verdict.status == "FAIL"
     assert not verdict.acceptable
     assert verdict.review_reasons
+
+
+def test_mc_checked_two_layer_barrier_can_pass():
+    """Two layers inside the slab Monte Carlo study (owner decision 2026-12-09)."""
+    source, _ = _case("mixed")
+    barrier = ba.Barrier().add("concrete", 300).add("lead", 2)
+    goal = reg.design_goal("NCRP", "uncontrolled")
+    evaluation = solver.evaluate(source, barrier, goal)
+    assert not evaluation.verdict.review_reasons
+    assert evaluation.verdict.acceptable
+    assert _decision_status(CalculatorAssessment(source, barrier, goal, evaluation)) == "PASS"
 
 
 def test_supported_single_material_retains_pass():

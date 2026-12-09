@@ -165,7 +165,7 @@ _COPY = {
             ("LINAC / Co-60", "TVL₁ / TVLₑ", "IAEA SRS 47 · T4, 5, 8, 11"),
             ("I-131, Tc-99m, F-18, Lu-177", "Broad-beam TVL / HVL; steel derived and cross-checked", "AAPM TG-108 · Oumano 2025 · IAEA SRS 47"),
             ("Other materials and energies", "Point kernel with G-P build-up", "ANSI/ANS-6.4.3 · NUREG/CR-5740"),
-            ("Mixed-material barriers", "Equivalent-thickness envelope, flagged for review", "NCRP 147 x_pre · Simpkin 2007"),
+            ("Mixed-material barriers", "Equivalent-thickness envelope, checked by slab Monte Carlo", "NCRP 147 x_pre · Simpkin 2007 · ShieldLab MC"),
         ),
         "methods_link": "Read the data sources and validation",
         "s4": "04 — Bilingual",
