@@ -258,9 +258,30 @@ def test_mc_validated_mixed_barrier_needs_no_model_review_but_reports_the_envelo
     assert any("multilayer envelope" in note for note in evaluation.notes)
 
 
+@pytest.mark.parametrize("barrier", [
+    ba.Barrier().add("concrete", 100).add("lead", 1).add("gypsum", 16),
+    ba.Barrier().add("gypsum", 16).add("lead", 0.5).add("gypsum", 16),
+    ba.Barrier().add("steel", 2).add("concrete", 100).add("lead", 1),
+])
+def test_three_layer_barrier_inside_the_mc_study_needs_no_model_review(barrier):
+    """495 three-layer slab-MC cases, all at or above transport (owner decision 2026-12-10)."""
+    evaluation = _evaluate(barrier)
+    assert "Mixed-material" not in " ".join(evaluation.verdict.review_reasons)
+    assert any("multilayer envelope" in note for note in evaluation.notes)
+
+
+@pytest.mark.parametrize("barrier, kvp", [
+    (ba.Barrier().add("concrete", 100).add("lead", 1).add("gypsum", 16), 50),  # kVp not studied
+    (ba.Barrier().add("concrete", 100).add("lead", 1).add("plate_glass", 6), 100),  # glass
+])
+def test_three_layer_barrier_outside_the_mc_study_still_needs_model_review(barrier, kvp):
+    reasons = " ".join(_evaluate(barrier, kvp).verdict.review_reasons)
+    assert "Mixed-material" in reasons
+
+
 @pytest.mark.parametrize("barrier, kvp", [
     (ba.Barrier().add("lead", 1).add("plate_glass", 10), 100),               # material not studied
-    (ba.Barrier().add("lead", 1).add("concrete", 100).add("steel", 2), 100),  # three layers
+    (ba.Barrier().add("lead", 1).add("concrete", 100).add("steel", 2).add("gypsum", 16), 100),  # four layers
     (ba.Barrier().add("lead", 1).add("concrete", 100), 50),                  # kVp not studied
 ])
 def test_mixed_barrier_outside_the_mc_study_still_needs_model_review(barrier, kvp):

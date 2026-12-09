@@ -160,12 +160,13 @@ never below the product, so every mixed-barrier dose is the same or higher than 
   For gamma curves the envelope therefore equals the product.
 
 **Transport check.** The combination rule was checked against the slab Monte Carlo
-below (460 two-layer cases). It is order-blind and was up to 4.9 % below transport for x
+below (460 two-layer and 495 three-layer cases). It is order-blind and was up to 4.9 % below transport for x
 rays through a dense layer followed by a lighter one; those barriers now carry a ×1.15
 margin (`DENSE_FIRST_XRAY_MARGIN`), and every case is then at or above transport. Inside
-that study's domain — two layers of lead, gypsum, concrete or steel, with 60–150 kVp x
+that study's domain — two or three layers of lead, gypsum, concrete or steel, with 60–150 kVp x
 rays (NCRP 147 workload distributions except mammography) or Tc-99m, Lu-177, I-131,
-F-18 — a mixed barrier no longer asks for model review (owner decision, 2026-12-09).
+F-18 — a mixed barrier no longer asks for model review (owner decisions, 2026-12-09 for two
+layers, 2026-12-10 for three).
 Any other mixed barrier (more layers, other materials, mammography, megavoltage,
 other nuclides) still does (`solver.model_review_reasons`). Neither is validated
 against measurement. The result is reported with the envelope factor
@@ -228,6 +229,25 @@ order margin below.
   0.03 for x rays and 0.52 for gammas (Lu-177, 12 mm lead + 200 mm concrete).
 * With 12-point curves the shortfall looked ~1 % smaller (0.959): linear log-interpolation
   overstates the equivalent thickness. The tool now uses 30 points.
+
+**Three layers (`study3`, 495 cases).** Same engine, sources and statistics. All 24 orders of
+three different materials plus six A-B-A sandwiches (gypsum/lead/gypsum, concrete/lead/concrete,
+gypsum/steel/gypsum, concrete/steel/concrete, lead/gypsum/lead, steel/concrete/steel), each at a
+thin set (x rays: lead 0.5, gypsum 16, concrete 50, steel 1 mm; gammas: 2, 16, 100, 6 mm) and a
+thick set (x rays: 1.5, 32, 100, 3 mm; gammas: 6, 32, 150, 20 mm); cases whose single-layer
+product is below 10⁻⁸ are skipped. Largest relative s.e. 3.7 %.
+
+| | Cases | Order-blind envelope / MC | App rule / MC | Product / MC |
+|---|---|---|---|---|
+| x rays | 263 | 0.978–15 | **1.125–15** | down to 0.007 |
+| gammas | 232 | 1.064–25 | **1.064–25** | down to 0.12 |
+
+* The lowest x-ray case is again a dense layer in front (80 kVp, lead 0.5 → steel 1 →
+  gypsum 16 mm): 0.978 without the margin, 1.125 with it. Every three-layer case with an order
+  margin has a dense layer ahead of a lighter one, so the two-layer margin covers three layers
+  with room to spare.
+* With this, two- and three-layer barriers inside the domain above carry no REVIEW gate.
+  Four or more layers still do.
 
 **Limits.** Infinite slabs, normal incidence, no electrons or bremsstrahlung, coherent
 scatter on, Pb K fluorescence only; Kramers spectra, not measured ones; nothing above
