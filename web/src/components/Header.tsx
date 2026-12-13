@@ -36,7 +36,7 @@ export function Header() {
           <Link href="/calculator/" className={`opacity-80 hover:opacity-100 ${path?.startsWith("/calculator") ? "opacity-100 font-medium" : ""}`}>
             {t("nav_calculator")}
           </Link>
-          <Link href="/#room" className="opacity-80 hover:opacity-100">{t("nav_room")}</Link>
+          <Link href="/room/" className={`opacity-80 hover:opacity-100 ${path?.startsWith("/room") ? "opacity-100 font-medium" : ""}`}>{t("nav_room_designer")}</Link>
           <Link href="/#methods" className="opacity-80 hover:opacity-100">{t("nav_methods")}</Link>
           <Link href="/#scope" className="opacity-80 hover:opacity-100">{t("nav_scope")}</Link>
         </nav>

@@ -18,6 +18,7 @@ export function Footer() {
         </div>
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 text-sm md:justify-end">
           <Link href="/calculator/" className="hover:text-teal">{t("nav_calculator")}</Link>
+          <Link href="/room/" className="hover:text-teal">{t("nav_room_designer")}</Link>
           <Link href="/#methods" className="hover:text-teal">{home.footer_refs}</Link>
           <Link href="/#scope" className="hover:text-teal">{home.footer_scope}</Link>
           <span className="text-muted">{home.footer_licence}</span>

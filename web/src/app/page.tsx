@@ -73,9 +73,9 @@ export default function Home() {
               >
                 {t("open_calculator")} <Arrow />
               </Link>
-              <a href="#room" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-3 font-medium hover:bg-white/10">
+              <Link href="/room/" className="inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-3 font-medium hover:bg-white/10">
                 {t("hero_cta_secondary")}
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -146,9 +146,9 @@ export default function Home() {
                   <li key={li} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky" />{li}</li>
                 ))}
               </ul>
-              <a href="#room" className="mt-7 inline-flex items-center gap-2 font-medium text-sky">
-                {t("hero_cta_secondary")} <Arrow />
-              </a>
+              <Link href="/room/" className="mt-7 inline-flex items-center gap-2 font-medium text-sky">
+                {t("room_open")} <Arrow />
+              </Link>
             </div>
           </div>
         </div>

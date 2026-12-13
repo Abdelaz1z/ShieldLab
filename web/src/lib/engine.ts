@@ -32,7 +32,7 @@ export function preloadEngine() {
   if (typeof window !== "undefined") start().catch(() => {});
 }
 
-export async function call<T>(fn: "catalog" | "assess", arg?: unknown): Promise<T> {
+export async function call<T>(fn: "catalog" | "assess" | "room_catalog" | "room_assess", arg?: unknown): Promise<T> {
   await start();
   const id = ++seq;
   return new Promise<T>((resolve, reject) => {

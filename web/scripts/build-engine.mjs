@@ -30,6 +30,11 @@ add(join(pkg, "data_loader.py"), "shieldlab/data_loader.py");
 addTree(join(pkg, "physics"), "shieldlab/physics", (n) => n.endsWith(".py") && n !== "slab_mc.py");
 addTree(join(pkg, "regulatory"), "shieldlab/regulatory", (n) => n.endsWith(".py"));
 addTree(join(pkg, "data"), "shieldlab/data", (n) => n.endsWith(".json"));
+// The Room Designer's analytical tier. The surrogate / Monte Carlo modules need numpy, sklearn
+// and trained models, so they stay out of the browser build.
+for (const f of ["__init__", "model", "geometry", "engines", "merge_rule", "transport_materials", "decision_support", "cost"]) {
+  add(join(pkg, "room", `${f}.py`), `shieldlab/room/${f}.py`);
+}
 add(join(repo, "ui", "modality_config.py"), "modality_config.py");
 add(join(web, "engine", "shieldlab_web.py"), "shieldlab_web.py");
 

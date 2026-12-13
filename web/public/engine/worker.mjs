@@ -9,7 +9,12 @@ async function boot() {
   pyodide.unpackArchive(zip, "zip", { extractDir: "/home/pyodide/sl" });
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide/sl')");
   const mod = pyodide.pyimport("shieldlab_web");
-  api = { catalog: () => mod.catalog(), assess: (p) => mod.assess(p) };
+  api = {
+    catalog: () => mod.catalog(),
+    assess: (p) => mod.assess(p),
+    room_catalog: () => mod.room_catalog(),
+    room_assess: (p) => mod.room_assess(p),
+  };
 }
 
 const ready = boot().then(
