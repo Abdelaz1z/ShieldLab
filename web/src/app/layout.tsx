@@ -15,7 +15,11 @@ const description =
   "Check any wall of an X-ray, CT, nuclear medicine or radiotherapy room against NCRP and IAEA design goals. Free, bilingual (EN / العربية), runs in your browser.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://shieldlab.vercel.app"),
+  // Vercel exposes the production hostname at build time; link previews need an absolute URL.
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "shieldlab-kappa.vercel.app"}`,
+  ),
   title,
   description,
   openGraph: { title, description, type: "website", siteName: "ShieldLab", images: [{ url: "/og.png", width: 1200, height: 630 }] },
