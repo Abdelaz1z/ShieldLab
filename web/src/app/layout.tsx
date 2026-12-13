@@ -17,8 +17,7 @@ const description =
 export const metadata: Metadata = {
   // Vercel exposes the production hostname at build time; link previews need an absolute URL.
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ||
-      `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "shieldlab-kappa.vercel.app"}`,
+    process.env.NEXT_PUBLIC_SITE_URL || "https://shieldlab-app.vercel.app",
   ),
   title,
   description,
