@@ -9,7 +9,7 @@ import { NumberField, Section, Segmented, SelectField } from "@/components/calc/
 import { Num } from "@/components/calc/results";
 import { MATERIAL_COLORS } from "@/components/calc/types";
 import { PlanEditor, type Selection } from "@/components/room/PlanEditor";
-import { computeField, LEGEND_GRADIENT, LOG_MAX, LOG_MIN } from "@/components/room/field";
+import { computeField, LEGEND_GRADIENT, LOG_MAX, LOG_MIN, simGrid, type SimResult } from "@/components/room/field";
 import {
   PRESETS, STATUS_COLOR, WALL_IDS, clone, localisePreset, decodeRoom, encodeRoom, fitToRoom, wallSpan,
   type Mode, type Opening, type PathResult, type RoomAssessment, type RoomCatalog, type RoomDesign, type Wall, type WallId,
@@ -30,7 +30,12 @@ export default function RoomPage() {
   const [mode, setMode] = useState<Mode>("check");
   const [preset, setPreset] = useState("pet");
   const [view, setView] = useState<"plan" | "3d">("plan");
-  const [showField, setShowField] = useState(true);
+  const [mapSrc, setMapSrc] = useState<"off" | "analytic" | "sim">("analytic");
+  const [sim, setSim] = useState<{ key: string; r: SimResult }>();
+  const [simStage, setSimStage] = useState<string | null>(null);
+  const [simErr, setSimErr] = useState<string>();
+  const simBusy = useRef(false);
+  const simLoaded = useRef(false);
   const [sel, setSel] = useState<Selection>({ wall: "N", opening: null });
   const [evaluated, setEvaluated] = useState<Evaluated>();
   const [busy, setBusy] = useState(false);
@@ -75,6 +80,44 @@ export default function RoomPage() {
     () => (evaluated && ok ? computeField(evaluated.design, evaluated.result) : undefined),
     [evaluated, ok],
   );
+
+  const simKey = evaluated && ok ? JSON.stringify(evaluated.design) : "";
+  const latest = useRef<Evaluated | undefined>(undefined);
+  latest.current = evaluated && ok ? evaluated : undefined;
+
+  const runSim = useCallback(() => {
+    const ev = latest.current;
+    if (!ev || simBusy.current) return;
+    simBusy.current = true;
+    const key = JSON.stringify(ev.design);
+    setSimErr(undefined);
+    setSimStage(t("room_sim_stage_start"));
+    call<SimResult>("field_run", { design: ev.design, unshielded_1m: ev.result.unshielded_1m }, (p) => {
+      const q = p as { stage: string; done?: number };
+      setSimStage(q.stage === "pass" ? t("room_sim_stage_pass").replace("{n}", String((q.done ?? 0) + 1)) : t(`room_sim_stage_${q.stage}`));
+    })
+      .then((r) => {
+        if (r.error) throw new Error(r.error);
+        simLoaded.current = true;
+        setSim({ key, r });
+      })
+      .catch((e) => setSimErr(String(e?.message ?? e)))
+      .finally(() => {
+        simBusy.current = false;
+        setSimStage(null);
+      });
+  }, [t]);
+
+  // Once the network is loaded, keep the simulated map in step with the design.
+  useEffect(() => {
+    if (mapSrc !== "sim" || !simLoaded.current || !simKey || sim?.key === simKey || simStage || simErr) return;
+    const timer = window.setTimeout(runSim, 600);
+    return () => window.clearTimeout(timer);
+  }, [mapSrc, simKey, sim?.key, simStage, simErr, runSim]);
+
+  const simField = useMemo(() => (sim ? simGrid(sim.r) : undefined), [sim]);
+  const showField = mapSrc !== "off";
+  const shownField = mapSrc === "sim" ? simField : mapSrc === "analytic" ? field : undefined;
 
   const update = useCallback((d: RoomDesign) => setDesign(d), []);
   const setWall = useCallback(
@@ -150,20 +193,35 @@ export default function RoomPage() {
                 <div className="w-48">
                   <Segmented value={view} options={[{ value: "plan", label: t("room_view_plan") }, { value: "3d", label: t("room_view_3d") }]} onChange={setView} />
                 </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="h-4 w-4 accent-teal" checked={showField} onChange={(e) => setShowField(e.target.checked)} />
-                  {t("room_dose_map")}
-                </label>
-                <span className={`ms-auto text-xs text-muted transition-opacity ${busy ? "opacity-100" : "opacity-0"}`}>{t("room_updating")}</span>
+                <div className="flex w-full items-center gap-2 text-sm sm:w-auto">
+                  <span className="shrink-0 text-muted">{t("room_dose_map")}</span>
+                  <div className="min-w-0 flex-1 whitespace-nowrap sm:w-[21rem] sm:flex-none" data-testid="map-source">
+                    <Segmented
+                      value={mapSrc}
+                      options={[
+                        { value: "off", label: t("room_map_off") },
+                        { value: "analytic", label: t("room_map_analytic") },
+                        { value: "sim", label: t("room_map_sim") },
+                      ]}
+                      onChange={setMapSrc}
+                    />
+                  </div>
+                </div>
+                <span className={`ms-auto text-xs text-muted transition-opacity ${busy || simStage ? "opacity-100" : "opacity-0"}`}>
+                  {simStage ?? t("room_updating")}
+                </span>
               </div>
-              <div className={view === "3d" ? "h-[440px] sm:h-[520px]" : ""} data-testid="room-canvas">
+              <div className={`relative ${view === "3d" ? "h-[440px] sm:h-[520px]" : ""}`} data-testid="room-canvas">
+                {mapSrc === "sim" && !sim && (
+                  <SimCard stage={simStage} error={simErr} onRun={runSim} />
+                )}
                 {view === "plan" ? (
                   <PlanEditor
                     design={design}
                     onChange={(d) => { setPreset(""); update(d); }}
                     assessment={ok && evaluated?.design === design ? result : ok ? result : undefined}
-                    field={field}
-                    showField={showField}
+                    field={shownField}
+                    showField={showField && !!shownField}
                     selected={sel}
                     onSelect={setSel}
                   />
@@ -171,12 +229,12 @@ export default function RoomPage() {
                   <RoomScene
                     design={evaluated && ok ? evaluated.design : design}
                     assessment={ok ? result : undefined}
-                    field={showField ? field : undefined}
+                    field={shownField}
                     labels={{ wall: (id) => t(`room_wall_${id}`), status: (s) => t(`legend_${s}`), source: t("room_source") }}
                   />
                 )}
               </div>
-              {showField && (
+              {showField && shownField && (
                 <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-[11px] text-muted">
                   <span className="font-medium text-navy-3">{t("room_dose_legend")}</span>
                   <div className="min-w-[180px] flex-1" dir="ltr">
@@ -189,6 +247,9 @@ export default function RoomPage() {
                   </div>
                   <span className="num">{unit}</span>
                 </div>
+              )}
+              {mapSrc === "sim" && sim && (
+                <SimInfo r={sim.r} unit={unit} stale={sim.key !== simKey} error={simErr} matLabel={matLabel} onRun={runSim} running={!!simStage} />
               )}
             </div>
 
@@ -547,6 +608,53 @@ function WallEditor({
           <button onClick={() => addOpening("window")} className="text-sm font-medium text-teal hover:underline">+ {t("room_add_window")}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SimCard({ stage, error, onRun }: { stage: string | null; error?: string; onRun: () => void }) {
+  const { t } = useLang();
+  return (
+    <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 p-5 backdrop-blur-sm" data-testid="sim-card">
+      <div className="max-w-md rounded-2xl border border-line bg-white p-6 text-center shadow-[0_8px_30px_rgba(16,42,67,0.12)]">
+        <span className="rounded-full bg-teal/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-teal">{t("room_sim_badge")}</span>
+        <h3 className="mt-3 text-lg font-semibold text-navy">{t("room_sim_title")}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted">{t("room_sim_body")}</p>
+        {error && <p className="mt-3 rounded-lg bg-fail-bg px-3 py-2 text-xs text-fail">{t("room_sim_error")}: {error}</p>}
+        <button
+          onClick={onRun}
+          disabled={!!stage}
+          className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-teal px-6 text-sm font-semibold text-white hover:bg-teal/90 disabled:opacity-70"
+          data-testid="sim-run"
+        >
+          {stage ? <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />{stage}</> : t("room_sim_run")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SimInfo({ r, unit, stale, error, matLabel, onRun, running }: {
+  r: SimResult; unit: string; stale: boolean; error?: string; matLabel: (k: string) => string; onRun: () => void; running: boolean;
+}) {
+  const { t } = useLang();
+  return (
+    <div className="space-y-2 border-t border-line bg-mist/50 px-4 py-3 text-xs text-muted" data-testid="sim-info">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <span className="rounded-full bg-teal/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal">{t("room_sim_badge")}</span>
+        {r.shell_p95 != null && (
+          <span>{t("room_sim_p95")}: <strong className="num text-navy" data-testid="sim-p95"><Num v={r.shell_p95} /> {unit}</strong></span>
+        )}
+        <span>{t("room_sim_box")} <strong className="text-navy">{matLabel(r.material)}</strong></span>
+        {(stale || error) && !running && (
+          <button onClick={onRun} className="ms-auto rounded-full border border-line bg-white px-3 py-1 font-medium text-navy hover:border-teal">{t("room_sim_rerun")}</button>
+        )}
+      </div>
+      {error && <p className="text-fail">{t("room_sim_error")}: {error}</p>}
+      <p className="leading-relaxed">{t("room_sim_note").replace("{material}", matLabel(r.material))}</p>
+      {r.warnings.length > 0 && (
+        <ul className="list-disc ps-5" dir="ltr">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+      )}
     </div>
   );
 }

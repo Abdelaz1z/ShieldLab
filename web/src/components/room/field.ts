@@ -95,6 +95,25 @@ export function colorFor(dose: number): [number, number, number] {
 
 export const LEGEND_GRADIENT = `linear-gradient(to right, ${STOPS.map(([u, c]) => `rgb(${c.join(",")}) ${u * 100}%`).join(", ")})`;
 
+const SOLID: [number, number, number] = [214, 222, 230];
+
+/** The U-Net dose field as the engine returns it (plan slice at source height, mSv/week). */
+export type SimResult = {
+  nx: number; ny: number; minX: number; minY: number; maxX: number; maxY: number;
+  dose: (number | null)[];
+  shell_p95: number | null;
+  material: string;
+  wall_mm: number[];
+  warnings: string[];
+  error?: string;
+};
+
+export function simGrid(r: SimResult): FieldGrid {
+  const dose = new Float32Array(r.nx * r.ny);
+  r.dose.forEach((v, k) => { dose[k] = v == null ? NaN : v; });
+  return { minX: r.minX, minY: r.minY, maxX: r.maxX, maxY: r.maxY, nx: r.nx, ny: r.ny, dose };
+}
+
 /** Paint the grid into a canvas, north up. */
 export function paintField(f: FieldGrid, alpha = 230): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -105,7 +124,8 @@ export function paintField(f: FieldGrid, alpha = 230): HTMLCanvasElement {
   for (let j = 0; j < f.ny; j++) {
     const row = f.ny - 1 - j; // canvas row 0 = north
     for (let i = 0; i < f.nx; i++) {
-      const [r, g, b] = colorFor(f.dose[j * f.nx + i]);
+      const d = f.dose[j * f.nx + i];
+      const [r, g, b] = Number.isFinite(d) ? colorFor(d) : SOLID; // solid (wall) cells of a simulated field
       const k = (row * f.nx + i) * 4;
       img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = alpha;
     }
@@ -118,5 +138,6 @@ export function doseAt(f: FieldGrid, x: number, y: number) {
   const i = Math.floor(((x - f.minX) / (f.maxX - f.minX)) * f.nx);
   const j = Math.floor(((y - f.minY) / (f.maxY - f.minY)) * f.ny);
   if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) return null;
-  return f.dose[j * f.nx + i];
+  const d = f.dose[j * f.nx + i];
+  return Number.isFinite(d) ? d : null;
 }

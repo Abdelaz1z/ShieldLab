@@ -243,9 +243,14 @@ export default function Home() {
               <h2 className="text-3xl font-semibold tracking-tight">{t("feedback_h")}</h2>
               <p className="mt-3 max-w-2xl text-white/75">{t("feedback_p")}</p>
             </div>
-            <Link href="/calculator/" className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 font-medium text-navy hover:bg-sky">
-              {t("open_calculator")} <Arrow />
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/feedback/" className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 font-medium text-navy hover:bg-sky">
+                {t("fb_cta_button")} <Arrow />
+              </Link>
+              <Link href="/calculator/" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/30 px-6 py-3 font-medium text-white hover:bg-white/10">
+                {t("open_calculator")}
+              </Link>
+            </div>
           </div>
         </div>
       </section>

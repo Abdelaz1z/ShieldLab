@@ -186,6 +186,7 @@ def _room():
             raise ImportError(f"numpy.{name} is not available in the browser build")
 
         stub.__getattr__ = _missing
+        stub._shieldlab_stub = True
         sys.modules["numpy"] = stub
     from shieldlab.room import cost, decision_support, engines, geometry, model
     return model, geometry, engines, decision_support, cost
@@ -283,3 +284,132 @@ def _option(o):
         return None
     return {"material": o.material, "label": o.label, "mm": o.preferred_mm,
             "cost_m2": o.cost_per_m2_usd, "weight_m2": o.weight_per_m2_kg}
+
+
+# ---------------------------------------------------------------- dose-field simulation (U-Net)
+# The field tier is `shieldlab.room.field_surrogate`, unmodified. Only its network pass changes
+# runtime: instead of onnxruntime in Python, each pass is handed to onnxruntime-web in the
+# worker. `field_step` runs `FieldModel.predict`; when it needs a pass it has not got yet it
+# stops, the worker reads that pass's input with `field_input`, runs the network, hands the
+# output back with `field_put`, and calls `field_step` again. A design needs three passes.
+
+_FIELD = {"passes": {}, "pending": None, "ready": False}
+
+
+class _NeedPass(Exception):
+    pass
+
+
+def _field():
+    """Import the field tier with real numpy (loaded by the worker before the first call)."""
+    import importlib
+    import sys
+    if not _FIELD["ready"]:
+        mod = sys.modules.get("numpy")
+        if mod is not None and "_shieldlab_stub" in vars(mod):
+            del sys.modules["numpy"]
+            import numpy  # noqa: F401
+            if "shieldlab.room.merge_rule" in sys.modules:
+                importlib.reload(sys.modules["shieldlab.room.merge_rule"])
+        import os
+        from shieldlab.room import field_surrogate as fs
+        here = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(here, "field_norm.json")  # in the browser zip
+        if not os.path.exists(path):                    # a source checkout (tests)
+            path = os.path.join(here, "..", "..", "models", "field_unet", "norm.json")
+        with open(path) as fh:
+            norm = json.load(fh)
+        fs.FieldModel._MODEL, fs.FieldModel._NORM = "onnxruntime-web", norm
+        fs.FieldModel._BACKEND, fs.FieldModel._TRIED = "onnx-web", True
+        fs.FieldModel._log_dose = _log_dose_via_worker
+        _FIELD["ready"] = True
+    from shieldlab.room import field_surrogate as fs
+    return fs
+
+
+def _log_dose_via_worker(self, labels, energy_keV, source_mm):
+    """FieldModel._log_dose with the network pass done by the worker (same input, same
+    normalisation and de-normalisation as the ONNX branch of the original)."""
+    import hashlib
+    import numpy as np
+    fs = _field()
+    key = hashlib.sha1(labels.tobytes() + repr((float(energy_keV), tuple(source_mm))).encode()).hexdigest()
+    nm = fs.FieldModel._NORM
+    if key in _FIELD["passes"]:
+        return _FIELD["passes"][key] * float(nm["y_std"]) + float(nm["y_mean"])
+    X = fs._make_input(labels, energy_keV, source_mm)
+    ch_mean = np.asarray(nm["ch_mean"], np.float32)[:, None, None, None]
+    ch_std = np.asarray(nm["ch_std"], np.float32)[:, None, None, None]
+    _FIELD["pending"] = (key, np.ascontiguousarray(((X - ch_mean) / ch_std).astype(np.float32)))
+    raise _NeedPass(key)
+
+
+def field_input():
+    """The pending pass's network input, (1, 3, nz, ny, nx) float32, for the worker."""
+    return _FIELD["pending"][1]
+
+
+def field_put(key: str, output) -> None:
+    """Store a network pass (normalised log dose, flat float32) the worker ran."""
+    import numpy as np
+    fs = _field()
+    nx, ny, nz = fs.GRID
+    _FIELD["passes"][key] = np.frombuffer(output.to_bytes(), dtype=np.float32).reshape(nz, ny, nx)
+    _FIELD["pending"] = None
+
+
+def field_step(payload: str) -> str:
+    """Predict the field for a design: {"need": key} while a pass is missing, else the result."""
+    try:
+        p = json.loads(payload)
+        fs = _field()
+        model, *_ = _room()
+        design = model.RoomDesign.from_json(json.dumps(p["design"]))
+        try:
+            pred = fs.FieldModel().predict(design)
+        except _NeedPass as need:
+            return json.dumps({"need": str(need), "done": len(_FIELD["passes"])})
+        if len(_FIELD["passes"]) > 24:
+            _FIELD["passes"].clear()
+        return json.dumps(_clean(_field_result(fs, design, pred, float(p.get("unshielded_1m") or 0.0))))
+    except Exception as exc:  # surfaced in the UI, never a silent wrong number
+        return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+
+
+def _field_result(fs, design, pred, u1m: float) -> dict:
+    """The plan slice at source height, in mSv/week: the network's relative field scaled so its
+    near-source in-room value matches the engine's unshielded dose at 1 m (inverse square)."""
+    import numpy as np
+    nx, ny, nz = fs.GRID
+    vox = fs.VOXEL_MM / 1000.0
+    iz, sy, sx = pred.source_vox
+    sl = pred.log_dose[iz]
+    xc, yc, _zc = fs._coord_axes()
+    r = np.hypot(xc[None, :] - (sx - nx / 2.0 + 0.5) * fs.VOXEL_MM,
+                 yc[:, None] - (sy - ny / 2.0 + 0.5) * fs.VOXEL_MM) / 1000.0
+    x0, x1, y0, y1, _z0, _z1 = pred.bb["room"]
+    inroom = np.zeros_like(sl, dtype=bool)
+    inroom[y0:y1, x0:x1] = True
+    ok = inroom & np.isfinite(sl)
+    ref = None
+    for lo, hi in ((0.4, 0.7), (0.3, 1.0), (0.2, 1.5)):
+        sel = ok & (r >= lo) & (r <= hi)
+        if sel.sum() >= 4:
+            ref = float(np.median(sl[sel] + 2.0 * np.log10(r[sel])))
+            break
+    if ref is None or u1m <= 0:
+        raise ValueError("no in-room air near the source to scale the field")
+    dose = u1m * 10.0 ** (sl - ref)
+    W, L = design.room.width_m, design.room.length_m
+    p95 = None if pred.shell_p95_log is None else u1m * 10.0 ** (pred.shell_p95_log - ref)
+    return {
+        "nx": nx, "ny": ny,
+        "minX": W / 2.0 - nx * vox / 2.0, "maxX": W / 2.0 + nx * vox / 2.0,
+        "minY": L / 2.0 - ny * vox / 2.0, "maxY": L / 2.0 + ny * vox / 2.0,
+        "dose": [None if not math.isfinite(v) else float(v) for v in dose.ravel().tolist()],
+        "shell_p95": p95,
+        "material": pred.material,
+        "wall_mm": list(pred.wall_mm),
+        "warnings": list(pred.warnings),
+        "passes": len(_FIELD["passes"]),
+    }

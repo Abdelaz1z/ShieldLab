@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Pending = { resolve: (v: unknown) => void; reject: (e: unknown) => void };
+type Pending = { resolve: (v: unknown) => void; reject: (e: unknown) => void; progress?: (p: unknown) => void };
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -18,6 +18,7 @@ function start(): Promise<void> {
       if (data.type === "fatal") return reject(new Error(data.error));
       const p = pending.get(data.id);
       if (!p) return;
+      if (data.progress) return p.progress?.(data.progress);
       pending.delete(data.id);
       if (data.ok) p.resolve(data.result);
       else p.reject(new Error(data.error));
@@ -32,11 +33,13 @@ export function preloadEngine() {
   if (typeof window !== "undefined") start().catch(() => {});
 }
 
-export async function call<T>(fn: "catalog" | "assess" | "room_catalog" | "room_assess", arg?: unknown): Promise<T> {
+export type EngineFn = "catalog" | "assess" | "room_catalog" | "room_assess" | "field_run";
+
+export async function call<T>(fn: EngineFn, arg?: unknown, progress?: (p: unknown) => void): Promise<T> {
   await start();
   const id = ++seq;
   return new Promise<T>((resolve, reject) => {
-    pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+    pending.set(id, { resolve: resolve as (v: unknown) => void, reject, progress });
     worker!.postMessage({ id, fn, arg: arg === undefined ? undefined : JSON.stringify(arg) });
   });
 }

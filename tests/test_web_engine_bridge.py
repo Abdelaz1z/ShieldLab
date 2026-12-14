@@ -123,3 +123,54 @@ def test_room_invalid_design_reports_errors():
     design["source"]["x_m"] = 99
     out = json.loads(web.room_assess(json.dumps({"design": design, "mode": "check"})))
     assert out["errors"]
+
+
+# ---------------------------------------------------------------- dose-field simulation
+def test_field_bridge_matches_field_model(monkeypatch):
+    """The worker-driven passes (field_step / field_input / field_put) give the same field as
+    FieldModel.predict with its own ONNX session."""
+    np = pytest.importorskip("numpy")
+    ort = pytest.importorskip("onnxruntime")
+    from shieldlab.room import field_surrogate as fs
+    from shieldlab.room.model import RoomDesign
+
+    onnx = os.path.join(ROOT, "models", "field_unet", "field_unet.onnx")
+    if not os.path.exists(onnx):
+        pytest.skip("field U-Net not in this checkout")
+    design = RoomDesign.default()
+    direct = fs.FieldModel().predict(design)
+    assert direct is not None
+
+    # the bridge re-points FieldModel at the worker; undo that after the test
+    for name in ("_MODEL", "_NORM", "_BACKEND", "_TRIED", "_log_dose"):
+        monkeypatch.setattr(fs.FieldModel, name, fs.FieldModel.__dict__[name])
+    monkeypatch.setitem(web._FIELD, "ready", False)
+    monkeypatch.setitem(web._FIELD, "passes", {})
+
+    class Buffer:  # stands in for the JS Float32Array the worker hands back
+        def __init__(self, a):
+            self.a = a
+
+        def to_bytes(self):
+            return self.a.tobytes()
+
+    sess = ort.InferenceSession(onnx, providers=["CPUExecutionProvider"])
+    u1m = json.loads(web.room_assess(json.dumps({"design": json.loads(design.to_json()), "mode": "check"})))["unshielded_1m"]
+    payload = json.dumps({"design": json.loads(design.to_json()), "unshielded_1m": u1m})
+    passes = 0
+    while True:
+        out = json.loads(web.field_step(payload))
+        assert "error" not in out, out.get("error")
+        if "need" not in out:
+            break
+        y = sess.run(["logdose"], {"input": web.field_input()[None]})[0]
+        web.field_put(out["need"], Buffer(y.astype(np.float32).ravel()))
+        passes += 1
+    assert 1 <= passes <= 4
+
+    dose = np.array([np.nan if v is None else v for v in out["dose"]]).reshape(out["ny"], out["nx"])
+    ref = direct.log_dose[direct.z_index]
+    assert np.array_equal(np.isfinite(dose), np.isfinite(ref))
+    shift = np.log10(dose[np.isfinite(dose)]) - ref[np.isfinite(ref)]
+    assert np.ptp(shift) < 1e-4          # same field, one calibration constant
+    assert out["shell_p95"] > 0 and out["material"] == direct.material
