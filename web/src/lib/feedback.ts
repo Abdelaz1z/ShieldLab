@@ -1,5 +1,6 @@
-// Visitor feedback goes straight to a Supabase table (see web/supabase/feedback.sql) through its
-// REST API with the project's public key: row-level security lets visitors insert and nothing else.
+// Visitor feedback goes to Supabase (see web/supabase/feedback.sql) through one database function,
+// public.shieldlab_submit_feedback, with the project's publishable key. The rows live in their own
+// `shieldlab` schema, which the API does not expose: visitors can add a review and read nothing.
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -16,15 +17,13 @@ export type Feedback = {
 
 export async function sendFeedback(f: Feedback): Promise<void> {
   if (!feedbackEnabled) throw new Error("feedback is not configured");
-  const res = await fetch(`${URL_}/rest/v1/shieldlab_feedback`, {
+  const res = await fetch(`${URL_}/rest/v1/rpc/shieldlab_submit_feedback`, {
     method: "POST",
-    headers: {
-      apikey: KEY!,
-      Authorization: `Bearer ${KEY}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify(f),
+    headers: { apikey: KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_rating: f.rating, p_role: f.role, p_used: f.used,
+      p_message: f.message, p_email: f.email, p_lang: f.lang,
+    }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
