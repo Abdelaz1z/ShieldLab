@@ -64,3 +64,20 @@ html[dir="rtl"] .kicker { letter-spacing: 0; text-transform: none; font-family: 
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .rise { animation: none; } html { scroll-behavior: auto; } }
+
+/* Printed report (components/report): only the report's page is printed, on A4. */
+body.report-open { overflow: hidden; }
+@page { size: A4; margin: 14mm 13mm 16mm; @bottom-center { content: "ShieldLab · " counter(page) " / " counter(pages); font: 9px system-ui, sans-serif; color: #52667a; } }
+@media print {
+  body.report-open { display: block; overflow: visible; min-height: 0; }
+  body.report-open > :not(.report-root) { display: none !important; }
+  .report-root { position: static !important; overflow: visible !important; background: #fff !important; }
+  .report-root .no-print { display: none !important; }
+  .report-root * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report-page { max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; font-size: 12px; line-height: 1.5; }
+  .report-page section { margin-top: 14px; }
+  .report-page td, .report-page th { padding-block: 4px; }
+  .report-block, .report-page tr { break-inside: avoid; }
+  .report-heading { break-after: avoid; }
+  .report-page thead { display: table-header-group; }
+}

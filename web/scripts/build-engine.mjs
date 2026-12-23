@@ -41,6 +41,11 @@ add(join(repo, "ui", "modality_config.py"), "modality_config.py");
 add(join(web, "engine", "shieldlab_web.py"), "shieldlab_web.py");
 add(join(repo, "models", "field_unet", "norm.json"), "field_norm.json");
 
+// Printed on every report: identifies the engine sources and data that produced it.
+const digest = createHash("sha256");
+for (const name of Object.keys(files).sort()) digest.update(name).update("\0").update(files[name]);
+files["engine_build.txt"] = Buffer.from(digest.digest("hex").slice(0, 10));
+
 const out = join(web, "public", "engine");
 mkdirSync(out, { recursive: true });
 const zip = zipSync(files, { level: 9 });

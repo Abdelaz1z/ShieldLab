@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 
 from shieldlab import data_loader as dl
 from shieldlab.physics import barriers as ba
@@ -32,6 +33,20 @@ def _clean(value):
     if isinstance(value, (list, tuple)):
         return [_clean(v) for v in value]
     return value
+
+
+def _references(keys) -> list:
+    """Full citations, in order, for the report's reference list."""
+    return [{"key": k, "text": dl.citation(k)} for k in dict.fromkeys(keys)]
+
+
+def _build() -> str:
+    """Hash of the packed engine sources and data (web/scripts/build-engine.mjs), so a report
+    can be traced to the exact engine that produced it."""
+    try:
+        return (Path(__file__).with_name("engine_build.txt")).read_text().strip()
+    except OSError:
+        return "dev"
 
 
 def catalog() -> str:
@@ -98,10 +113,12 @@ def _assess(p: dict) -> dict:
     narrow = set(bm.narrow_beam_materials_for(beams))
     kernel = set(bm.point_kernel_materials_for(beams))
 
-    barrier = ba.Barrier()
+    barrier, skipped = ba.Barrier(), []
     for layer in p.get("layers", []):
         if layer["material"] in available:
             barrier.add(layer["material"], max(0.0, float(layer["thickness"])))
+        else:
+            skipped.append(layer["material"])
 
     goal = reg.design_goal(p["framework"], p["area_type"],
                            occupancy_T=float(p["occupancy"]),
@@ -126,11 +143,20 @@ def _assess(p: dict) -> dict:
             "review_reasons": v.review_reasons,
             "transmitted_secondary": ev.transmitted_secondary,
             "barrier": barrier.describe(),
+            "layers": [{"material": x.material, "thickness": x.thickness_mm}
+                       for x in barrier.layers if x.thickness_mm > 0],
+            "skipped": skipped,
+            # Some workload distributions have no primary kerma in NCRP 147, and the engine then
+            # returns scatter and leakage only. Say so when the user asked for the primary beam.
+            "primary_missing": (mc.MODALITIES[p["modality"]]["builder"] == "diagnostic"
+                                and bool(p["inputs"].get("include_primary", True))
+                                and all(c.name != "primary" for c in source.components)),
             "merged": barrier.merge_adjacent().describe() if barrier.was_merged() else None,
             "areal_density": ev.areal_density_kg_m2,
             "equivalents": ev.equivalents,
             "components": [{"name": c.name, "unshielded": c.unshielded,
-                            "transmission": c.transmission, "transmitted": c.transmitted}
+                            "transmission": c.transmission, "transmitted": c.transmitted,
+                            "detail": c.detail}
                            for c in ev.components],
             "notes": ev.notes,
         },
@@ -145,6 +171,8 @@ def _assess(p: dict) -> dict:
         } for o in options],
         "headline": optimize.headline(options),
         "profile": _profile(source, barrier),
+        "references": _references([*source.refs, *goal.refs]),
+        "build": _build(),
     }
 
 
@@ -239,10 +267,12 @@ def _room_assess(p: dict) -> dict:
               else "PASS" if summary["status"] == "PASS" and "review" not in rows else "REVIEW")
 
     s = design.source
-    unit = src.radionuclide_point_source(
+    at_1m = src.radionuclide_point_source(
         nuclide=s.isotope, activity_mCi=s.activity_mCi(), d_m=1.0,
         hours_per_week=s.source_hours_per_week(), occupancy=1.0,
-    ).total_unshielded()
+    )
+    unit = at_1m.total_unshielded()
+    goals = {w.id: engine._goal(w) for w in design.walls}
 
     out_paths = []
     for path, r, row in zip(paths, results, rows):
@@ -276,6 +306,10 @@ def _room_assess(p: dict) -> dict:
         "unshielded_1m": unit,
         "paths": out_paths,
         "costs": costs,
+        "goals": {k: {"P_weekly": g.P_weekly, "unit": g.unit} for k, g in goals.items()},
+        "source_detail": at_1m.components[0].detail,
+        "references": _references([*at_1m.refs, *(r for g in goals.values() for r in g.refs)]),
+        "build": _build(),
     }
 
 

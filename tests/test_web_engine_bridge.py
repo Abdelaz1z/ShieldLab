@@ -56,6 +56,42 @@ def test_bridge_matches_direct_solver_call():
     assert out["profile"][-1][1] == pytest.approx(direct.transmitted_total)
 
 
+def test_report_data_describes_the_barrier_that_was_evaluated():
+    """The report prints these fields: the layers actually used (a material the beam has no data
+    for is left out of the calculation and must be named), and a citation for every reference."""
+    linac = next(m for m in CATALOG["modalities"] if m["builder"] == "linac")
+    out = json.loads(web.assess(json.dumps({
+        "modality": linac["key"], "inputs": _inputs(linac),
+        "layers": [{"material": "concrete", "thickness": 1200}, {"material": "no_such_material", "thickness": 5},
+                   {"material": "concrete", "thickness": 0}],
+        "framework": "IAEA_NRRC", "area_type": "controlled", "occupancy": 1})))
+    assert out["result"]["layers"] == [{"material": "concrete", "thickness": 1200}]
+    assert out["result"]["skipped"] == ["no_such_material"]
+    keys = [r["key"] for r in out["references"]]
+    assert "NRRC_R01" in keys and len(keys) == len(set(keys))
+    assert all(r["text"] and r["text"] != r["key"] for r in out["references"])
+    assert all(c["detail"] for c in out["result"]["components"])
+
+
+@pytest.mark.parametrize("key,missing", [("radiography", True), ("radiography_chest_bucky", False), ("ct", False)])
+def test_a_primary_beam_the_engine_cannot_include_is_reported(key, missing):
+    m = next(x for x in CATALOG["modalities"] if x["key"] == key)
+    out = json.loads(web.assess(json.dumps({
+        "modality": key, "inputs": _inputs(m), "layers": [{"material": "lead", "thickness": 1}],
+        "framework": "NCRP", "area_type": "controlled", "occupancy": 1})))
+    assert out["result"]["primary_missing"] is missing
+
+
+def test_room_report_data_matches_the_goals_used():
+    design = json.loads(web.room_catalog())["default"]
+    out = json.loads(web.room_assess(json.dumps({"design": design, "mode": "check"})))
+    occupancy = {w["id"]: w["adjacent"]["occupancy_T"] for w in design["walls"]}
+    for p in out["paths"]:
+        if p["goal_over_T"] is not None:
+            assert out["goals"][p["wall"]]["P_weekly"] / occupancy[p["wall"]] == pytest.approx(p["goal_over_T"])
+    assert out["references"] and all(r["text"] != r["key"] for r in out["references"])
+
+
 def test_bad_input_returns_error_not_exception():
     out = json.loads(web.assess(json.dumps({"modality": "ct", "inputs": {"exams": [], "distance": 3, "kvp": 120},
                                             "layers": [], "framework": "NCRP",

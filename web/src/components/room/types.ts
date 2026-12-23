@@ -79,6 +79,10 @@ export type RoomAssessment = {
     total_usd: number; cheapest_usd: number; saving_usd: number; weight_kg: number; priced: number; walls: number;
     by_wall: Record<string, { current: Option | null; cheapest: Option | null }>;
   };
+  goals: Record<WallId, { P_weekly: number; unit: string }>;
+  source_detail: string;
+  references: { key: string; text: string }[];
+  build: string;
 };
 
 export const STATUS_COLOR: Record<PathStatus, string> = { pass: "#0b7285", review: "#e09a1a", fail: "#d9443b" };

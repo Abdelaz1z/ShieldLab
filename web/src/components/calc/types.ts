@@ -57,15 +57,20 @@ export type Assessment = {
     review_reasons: string[];
     transmitted_secondary: number;
     barrier: string;
+    layers: { material: string; thickness: number }[];
+    skipped: string[];
+    primary_missing: boolean;
     merged: string | null;
     areal_density: number;
     equivalents: Record<string, number>;
-    components: { name: string; unshielded: number; transmission: number; transmitted: number }[];
+    components: { name: string; unshielded: number; transmission: number; transmitted: number; detail: string }[];
     notes: string[];
   };
   options: Option[];
   headline: string;
   profile: [number, number][];
+  references: { key: string; text: string }[];
+  build: string;
 };
 
 export const MATERIAL_COLORS: Record<string, string> = {

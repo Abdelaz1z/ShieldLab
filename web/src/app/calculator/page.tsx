@@ -6,6 +6,8 @@ import { useLang } from "@/lib/i18n";
 import { call, useEngineStatus } from "@/lib/engine";
 import { NumberField, Section, Segmented, SelectField } from "@/components/calc/fields";
 import { Components, DepthChart, Metrics, Notes, Options, Verdict } from "@/components/calc/results";
+import { ReportButton } from "@/components/report/Report";
+import { CalcReport, type CalcSnapshot } from "@/components/report/CalcReport";
 import { MATERIAL_COLORS, type Assessment, type Catalog, type Design, type Layer, type Modality } from "@/components/calc/types";
 
 let layerSeq = 100;
@@ -67,6 +69,7 @@ export default function CalculatorPage() {
   const [result, setResult] = useState<Assessment>();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [report, setReport] = useState<CalcSnapshot>();
   const runId = useRef(0);
 
   useEffect(() => {
@@ -138,7 +141,7 @@ export default function CalculatorPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">{t("calc_title")}</h1>
             <p className="mt-1 text-muted">{t("calc_sub")}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button onClick={() => setDesign(initialDesign(cat, design.modality))} className="rounded-full border border-line bg-white px-4 py-2 text-sm hover:border-navy-3">
               {t("reset")}
             </button>
@@ -152,6 +155,10 @@ export default function CalculatorPage() {
             >
               {copied ? `✓ ${t("copied")}` : t("share")}
             </button>
+            <ReportButton
+              disabled={busy || !result || !!result.error}
+              onClick={() => result && setReport({ design, result, link: window.location.href })}
+            />
           </div>
         </div>
 
@@ -363,6 +370,12 @@ export default function CalculatorPage() {
               ) : result ? (
                 <>
                   <Verdict a={result} />
+                  {result.result.primary_missing && (
+                    <p data-testid="primary-missing" className="rounded-2xl bg-review-bg p-4 text-sm leading-relaxed text-navy ring-1 ring-review/25">{t("primary_missing")}</p>
+                  )}
+                  {result.result.skipped.length > 0 && (
+                    <p className="rounded-2xl bg-fail-bg p-4 text-sm text-fail">{t("rep_skipped", { list: result.result.skipped.map(matLabel).join(", ") })}</p>
+                  )}
                   <Metrics a={result} />
                   <DepthChart a={result} layers={design.layers} />
                   <Options a={result} label={matLabel} onUse={(o) => set({ layers: [L(o.material, o.preferred_mm)] })} />
@@ -377,6 +390,9 @@ export default function CalculatorPage() {
           </div>
         </div>
       </div>
+      {report && (
+        <CalcReport snap={report} cat={cat} modality={cat.modalities.find((m) => m.key === report.design.modality)!} matLabel={matLabel} onClose={() => setReport(undefined)} />
+      )}
     </div>
   );
 }
