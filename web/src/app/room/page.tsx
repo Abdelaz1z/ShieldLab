@@ -7,6 +7,8 @@ import { call, useEngineStatus } from "@/lib/engine";
 import { EngineSplash } from "@/components/EngineSplash";
 import { NumberField, Section, Segmented, SelectField } from "@/components/calc/fields";
 import { Num } from "@/components/calc/results";
+import { ReportButton } from "@/components/report/Report";
+import { RoomReport, type RoomSnapshot } from "@/components/report/RoomReport";
 import { MATERIAL_COLORS } from "@/components/calc/types";
 import { PlanEditor, type Selection } from "@/components/room/PlanEditor";
 import { computeField, LEGEND_GRADIENT, LOG_MAX, LOG_MIN, simGrid, type SimResult } from "@/components/room/field";
@@ -20,7 +22,7 @@ const RoomScene = dynamic(() => import("@/components/room/RoomScene"), {
   loading: () => <div className="h-full w-full animate-pulse bg-ink" />,
 });
 
-type Evaluated = { design: RoomDesign; result: RoomAssessment };
+type Evaluated = { design: RoomDesign; mode: Mode; result: RoomAssessment };
 
 export default function RoomPage() {
   const { t, term, lang } = useLang();
@@ -40,6 +42,7 @@ export default function RoomPage() {
   const [evaluated, setEvaluated] = useState<Evaluated>();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [report, setReport] = useState<RoomSnapshot>();
   const runId = useRef(0);
 
   useEffect(() => {
@@ -66,7 +69,7 @@ export default function RoomPage() {
     const timer = window.setTimeout(() => {
       call<RoomAssessment>("room_assess", { design: snapshot, mode }).then((r) => {
         if (id !== runId.current) return;
-        setEvaluated({ design: snapshot, result: r });
+        setEvaluated({ design: snapshot, mode, result: r });
         setBusy(false);
       });
       window.history.replaceState(null, "", `#r=${encodeRoom(snapshot, mode)}`);
@@ -182,6 +185,14 @@ export default function RoomPage() {
             >
               {copied ? `✓ ${t("copied")}` : t("share")}
             </button>
+            <ReportButton
+              disabled={busy || !!simStage || !ok || !field}
+              onClick={() => evaluated && field && setReport({
+                ...evaluated, link: window.location.href, field,
+                // The simulated map belongs in the report only if it was run on this exact design.
+                sim: sim && simField && sim.key === simKey ? { r: sim.r, grid: simField } : undefined,
+              })}
+            />
           </div>
         </div>
 
@@ -357,6 +368,7 @@ export default function RoomPage() {
           </div>
         </div>
       </div>
+      {report && <RoomReport snap={report} cat={cat} matLabel={matLabel} unit={unit} onClose={() => setReport(undefined)} />}
     </div>
   );
 }

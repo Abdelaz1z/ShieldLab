@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { MATERIAL_COLORS, fmt } from "@/components/calc/types";
 import { doseAt, paintField, type FieldGrid } from "./field";
@@ -20,7 +20,7 @@ type Drag =
 export type Selection = { wall: WallId; opening: number | null };
 
 export function PlanEditor({
-  design, onChange, assessment, field, showField, selected, onSelect,
+  design, onChange, assessment, field, showField, selected, onSelect, readOnly = false,
 }: {
   design: RoomDesign;
   onChange: (d: RoomDesign) => void;
@@ -29,9 +29,12 @@ export function PlanEditor({
   showField: boolean;
   selected: Selection;
   onSelect: (s: Selection) => void;
+  /** A still drawing for the report: no handles, hints or dragging, sized for a printed page. */
+  readOnly?: boolean;
 }) {
   const { t, lang } = useLang();
   const svg = useRef<SVGSVGElement>(null);
+  const uid = useId();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const [px, setPx] = useState(1); // viewBox units per screen pixel
@@ -44,11 +47,12 @@ export function PlanEditor({
 
   useEffect(() => {
     const el = svg.current;
+    if (readOnly) return setPx(vbW / 660);
     if (!el) return;
     const ro = new ResizeObserver(() => setPx(vbW / Math.max(el.clientWidth, 1)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [vbW]);
+  }, [vbW, readOnly]);
 
   const fieldUrl = useMemo(() => (field && showField ? paintField(field, 255).toDataURL() : null), [field, showField]);
 
@@ -113,7 +117,7 @@ export function PlanEditor({
       <svg
         ref={svg}
         viewBox={`0 0 ${vbW} ${vbH}`}
-        className="block h-auto w-full touch-none select-none"
+        className={readOnly ? "pointer-events-none block h-auto max-h-[440px] w-full" : "block h-auto w-full touch-none select-none"}
         style={{ direction: "ltr" }}
         onPointerMove={move}
         onPointerUp={() => setDrag(null)}
@@ -122,10 +126,10 @@ export function PlanEditor({
         aria-label={t("room_plan_aria")}
       >
         <defs>
-          <pattern id="grid" width={50} height={50} patternUnits="userSpaceOnUse" x={X(0)} y={Y(0)}>
+          <pattern id={`${uid}grid`} width={50} height={50} patternUnits="userSpaceOnUse" x={X(0)} y={Y(0)}>
             <path d="M50 0H0V50" fill="none" stroke="#d9e2ec" strokeWidth={fs(0.75)} />
           </pattern>
-          <clipPath id="view"><rect width={vbW} height={vbH} /></clipPath>
+          <clipPath id={`${uid}view`}><rect width={vbW} height={vbH} /></clipPath>
         </defs>
         <rect width={vbW} height={vbH} fill="#f7f9fb" />
         {fieldUrl && field ? (
@@ -136,12 +140,12 @@ export function PlanEditor({
             width={(field.maxX - field.minX) * K}
             height={(field.maxY - field.minY) * K}
             preserveAspectRatio="none"
-            clipPath="url(#view)"
+            clipPath={`url(#${uid}view)`}
             style={{ imageRendering: "auto" }}
             opacity={0.92}
           />
         ) : (
-          <rect width={vbW} height={vbH} fill="url(#grid)" />
+          <rect width={vbW} height={vbH} fill={`url(#${uid}grid)`} />
         )}
 
         {/* walls: drawn outside the room's inner face, at their real thickness (min 8 cm on screen) */}
@@ -244,18 +248,18 @@ export function PlanEditor({
         </g>
 
         {/* resize handles */}
-        <g fill="#fff" stroke="#102a43" strokeWidth={fs(1.6)}>
+        {!readOnly && <g fill="#fff" stroke="#102a43" strokeWidth={fs(1.6)}>
           <rect className="cursor-ew-resize" x={X(W) - fs(6)} y={Y(L / 2) - fs(14)} width={fs(12)} height={fs(28)} rx={fs(4)}
             onPointerDown={begin({ kind: "resize", x: true, y: false })} />
           <rect className="cursor-ns-resize" x={X(W / 2) - fs(14)} y={Y(L) - fs(6)} width={fs(28)} height={fs(12)} rx={fs(4)}
             onPointerDown={begin({ kind: "resize", x: false, y: true })} />
           <circle className="cursor-nesw-resize" cx={X(W)} cy={Y(L)} r={fs(8)} onPointerDown={begin({ kind: "resize", x: true, y: true })} />
-        </g>
+        </g>}
 
         {/* source */}
         <g className="cursor-grab active:cursor-grabbing" onPointerDown={begin({ kind: "source" })}>
           <circle cx={X(design.source.x_m)} cy={Y(design.source.y_m)} r={fs(22)} fill="#f2c94c" opacity={0.25}>
-            <animate attributeName="r" values={`${fs(14)};${fs(26)};${fs(14)}`} dur="2.4s" repeatCount="indefinite" />
+            {!readOnly && <animate attributeName="r" values={`${fs(14)};${fs(26)};${fs(14)}`} dur="2.4s" repeatCount="indefinite" />}
           </circle>
           <circle cx={X(design.source.x_m)} cy={Y(design.source.y_m)} r={fs(11)} fill="#102a43" stroke="#f2c94c" strokeWidth={fs(2.5)} />
           <path
@@ -266,7 +270,7 @@ export function PlanEditor({
         </g>
       </svg>
 
-      <div className="pointer-events-none absolute bottom-2 start-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] text-navy-3 shadow-sm backdrop-blur">
+      {!readOnly && <div className="pointer-events-none absolute bottom-2 start-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] text-navy-3 shadow-sm backdrop-blur">
         {hover ? (
           <span className="num" dir="ltr">
             {hover.x.toFixed(2)}, {hover.y.toFixed(2)} m
@@ -275,7 +279,7 @@ export function PlanEditor({
         ) : (
           t("room_plan_hint")
         )}
-      </div>
+      </div>}
     </div>
   );
 }
