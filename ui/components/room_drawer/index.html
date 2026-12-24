@@ -299,8 +299,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
     <span class="sep"></span>
     <button class="btn primary" id="btnExport" title="Export">Export &#9662;</button>
     <div class="menu" id="exportMenu" hidden>
-      <button data-export="png2">PNG &mdash; 2x</button>
-      <button data-export="png4">PNG &mdash; 4x (print)</button>
+      <button data-export="png1">PNG &mdash; 1x</button>
       <button data-export="svg">SVG (vector)</button>
       <button data-export="clip">Copy PNG to clipboard</button>
       <button data-export="table">Copy survey table</button>
@@ -365,6 +364,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
           <label class="row check"><input type="checkbox" id="pSnap"><span>Snap to grid</span></label>
           <label class="row check"><input type="checkbox" id="pOrtho"><span>Force straight walls</span></label>
           <label class="row check"><input type="checkbox" id="pShowDims"><span>Show wall lengths</span></label>
+          <button class="btn" id="btnLineUp" type="button" title="Walls whose corners miss each other by less than half a wall thickness are pulled into one line">Line up walls</button>
         </div>
       </section>
 
@@ -562,6 +562,31 @@ var Geom = (function () {
     return s / 2;
   }
 
+  /* Move one room side perpendicular to itself without crossing another side. */
+  function moveRoomEdge(points, index, distance) {
+    var n = points.length, a = points[index], b = points[(index + 1) % n];
+    var length = dist(a, b);
+    if (n < 3 || length < 1) return null;
+    var dx = -(b.y - a.y) / length * distance, dy = (b.x - a.x) / length * distance;
+    var moved = points.map(function (p, i) {
+      return i === index || i === (index + 1) % n ? { x: p.x + dx, y: p.y + dy } : { x: p.x, y: p.y };
+    });
+    if (signedArea(points) * signedArea(moved) <= 0) return null;
+    function cross(p, q, r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); }
+    for (var i = 0; i < n; i++) {
+      var p = moved[i], q = moved[(i + 1) % n];
+      if (dist(p, q) < 1) return null;
+      for (var j = i + 1; j < n; j++) {
+        if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+        var r = moved[j], s = moved[(j + 1) % n];
+        var overlap = Math.max(Math.min(p.x, q.x), Math.min(r.x, s.x)) <= Math.min(Math.max(p.x, q.x), Math.max(r.x, s.x)) &&
+                      Math.max(Math.min(p.y, q.y), Math.min(r.y, s.y)) <= Math.min(Math.max(p.y, q.y), Math.max(r.y, s.y));
+        if (overlap && cross(p, q, r) * cross(p, q, s) <= 0 && cross(r, s, p) * cross(r, s, q) <= 0) return null;
+      }
+    }
+    return moved;
+  }
+
   function centroid(pts) {
     var x = 0, y = 0;
     pts.forEach(function (p) { x += p.x; y += p.y; });
@@ -614,7 +639,7 @@ var Geom = (function () {
   return {
     dist: dist, lerp: lerp, angleDeg: angleDeg, rotate: rotate,
     projectOnSegment: projectOnSegment, nearestOnPaths: nearestOnPaths,
-    signedArea: signedArea, centroid: centroid, bbox: bbox, unionBox: unionBox,
+    signedArea: signedArea, moveRoomEdge: moveRoomEdge, centroid: centroid, bbox: bbox, unionBox: unionBox,
     snap: snap, snapPoint: snapPoint, ortho: ortho, inPolygon: inPolygon
   };
 })();
@@ -733,6 +758,31 @@ var Model = (function () {
     leadglass: 'Lead glass window', window: 'Window', door: 'Door',
     door2: 'Main door', slider: 'Sliding door', gap: 'Opening'
   };
+
+  /* Group interior measurements first, then start exterior points at lead glass. */
+  function orderedSurveyMarkers(d) {
+    var room = outline(d);
+    var polygon = room && room.closed && room.points.length >= 3 ? room.points : null;
+    var center = Geom.centroid(polygon || d.markers);
+    var inside = [], outside = [];
+    d.markers.forEach(function (marker) {
+      var isInside = polygon ? Geom.inPolygon(marker, polygon) : /operat(?:or|ion)/i.test(marker.label || '');
+      (isInside ? inside : outside).push(marker);
+    });
+    function clockwise(markers, preferred) {
+      markers.sort(function (a, b) {
+        var aa = (Math.atan2(a.y - center.y, a.x - center.x) + Math.PI * 2.5) % (Math.PI * 2);
+        var bb = (Math.atan2(b.y - center.y, b.x - center.x) + Math.PI * 2.5) % (Math.PI * 2);
+        return aa - bb || a.n - b.n;
+      });
+      var first = markers.findIndex(preferred);
+      return first > 0 ? markers.slice(first).concat(markers.slice(0, first)) : markers;
+    }
+    return clockwise(inside, function (m) { return /operat(?:or|ion)|موقع\s*(?:التشغيل|المشغل)/i.test(m.label || ''); })
+      .concat(clockwise(outside, function (m) {
+        return /lead\s*glass|زجاج\s*رصاص/i.test(m.label || guessLocation(d, m) || '');
+      }));
+  }
 
   /*
     What a survey point is standing at, read off the drawing itself: the opening it is next to.
@@ -915,7 +965,7 @@ var Model = (function () {
     newEquipment: newEquipment, newTrefoil: newTrefoil, newText: newText,
     newMarker: newMarker, newOpening: newOpening,
     EQUIPMENT_PRESETS: EQUIPMENT_PRESETS,
-    LOCATION_PRESETS: LOCATION_PRESETS, guessLocation: guessLocation,
+    LOCATION_PRESETS: LOCATION_PRESETS, guessLocation: guessLocation, orderedSurveyMarkers: orderedSurveyMarkers,
     wallById: wallById, outline: outline, thicknessOf: thicknessOf,
     thicknessAt: thicknessAt,
     anyById: anyById, removeById: removeById, openingFrame: openingFrame,
@@ -1776,18 +1826,23 @@ var Render = (function () {
         el('path', { d: pathD(obj.points, obj.closed), fill: 'none', stroke: '#1b6ef3',
                      'stroke-width': 1.6 * ppu, 'stroke-dasharray': (5 * ppu) + ' ' + (4 * ppu),
                      'pointer-events': 'none' }, root);
+        var pv = opts.pickedVertex && opts.pickedVertex.wallId === obj.id ? opts.pickedVertex.index : -1;
         obj.points.forEach(function (p, i) {
           el('rect', { x: p.x - HS, y: p.y - HS, width: HS * 2, height: HS * 2,
-                       fill: '#fff', stroke: '#1b6ef3', 'stroke-width': 1.6 * ppu,
+                       fill: i === pv ? '#1b6ef3' : '#fff', stroke: '#1b6ef3', 'stroke-width': 1.6 * ppu,
                        'data-id': obj.id, 'data-kind': 'vertex', 'data-index': i,
                        style: 'cursor:move' }, root);
         });
         var n = obj.points.length, lastSeg = obj.closed ? n : n - 1;
         for (var i = 0; i < lastSeg; i++) {
           var mid = Geom.lerp(obj.points[i], obj.points[(i + 1) % n], 0.5);
-          el('circle', { cx: mid.x, cy: mid.y, r: HS * 0.75, fill: '#1b6ef3', opacity: .35,
-                         'data-id': obj.id, 'data-kind': 'addvertex', 'data-index': i,
-                         style: 'cursor:copy' }, root);
+          var sideHandle = el('circle', { cx: mid.x, cy: mid.y, r: HS * 0.75, fill: '#1b6ef3', opacity: .6,
+                         'data-id': obj.id, 'data-kind': obj.kind === 'outline' && obj.closed ? 'roomedge' : 'addvertex', 'data-index': i,
+                         style: obj.kind === 'outline' && obj.closed ? 'cursor:move' : 'cursor:copy' }, root);
+          if (obj.kind === 'outline' && obj.closed) {
+            var hint = 'Drag to resize this wall. Shift-click adds a corner.';
+            el('title', {}, sideHandle).textContent = typeof RDLanguage === 'undefined' ? hint : RDLanguage.t(hint);
+          }
         }
 
       } else if (obj.pathId) {           // opening (checked before items: it also has .type)
@@ -1838,6 +1893,20 @@ var Render = (function () {
                    'stroke-width': 2 * ppu, 'pointer-events': 'none' }, root);
       opts.draft.points.forEach(function (p) {
         el('circle', { cx: p.x, cy: p.y, r: 3.5 * ppu, fill: '#1b6ef3', 'pointer-events': 'none' }, root);
+      });
+    }
+    /* alignment guides: a point has locked onto the x or y of another corner */
+    if (opts.guides) {
+      opts.guides.forEach(function (g) {
+        var vertical = Math.abs(g.a.x - g.b.x) < 1e-9;
+        var ext = 24 * ppu;
+        var x1 = g.a.x, y1 = g.a.y, x2 = g.b.x, y2 = g.b.y;
+        if (vertical) { y1 = Math.min(g.a.y, g.b.y) - ext; y2 = Math.max(g.a.y, g.b.y) + ext; }
+        else { x1 = Math.min(g.a.x, g.b.x) - ext; x2 = Math.max(g.a.x, g.b.x) + ext; }
+        el('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: '#e0338a',
+                     'stroke-width': 1.2 * ppu, 'stroke-dasharray': (4 * ppu) + ' ' + (3 * ppu),
+                     'pointer-events': 'none' }, root);
+        el('circle', { cx: g.a.x, cy: g.a.y, r: 3 * ppu, fill: '#e0338a', 'pointer-events': 'none' }, root);
       });
     }
     if (opts.ghost) {
@@ -2072,7 +2141,7 @@ var Exporters = (function () {
     return toCanvas(design, scale).then(function (c) {
       return new Promise(function (res) {
         c.toBlob(function (b) {
-          download(b, safeName(design.name) + (scale > 2 ? '@4x' : '') + '.png');
+          download(b, safeName(design.name) + '.png');
           res();
         }, 'image/png');
       });
@@ -2080,7 +2149,7 @@ var Exporters = (function () {
   }
 
   function copyPNG(design, scale) {
-    return toCanvas(design, scale || 2).then(function (c) {
+    return toCanvas(design, scale || 1).then(function (c) {
       return new Promise(function (res, rej) {
         c.toBlob(function (b) {
           if (!navigator.clipboard || !window.ClipboardItem) return rej(new Error('Clipboard images are not supported in this browser.'));
@@ -2249,6 +2318,8 @@ var Editor = (function () {
   var brush = null;          // free-hand eraser: cursor ring and the current stroke
   var photo = null;          // offscreen copy of the background, so pixels can be rubbed out
   var pickedSeg = null;      // {wallId, index} — which side of a wall was last clicked
+  var pickedVertex = null;   // {wallId, index} — corner last clicked; the arrow keys move it alone
+  var guides = null;         // alignment lines shown while a point locks onto another wall
   var drag = null;
   var spaceDown = false;
   var history = { stack: [], i: -1 };
@@ -2281,10 +2352,91 @@ var Editor = (function () {
              y: view.y + (cy - r.top) / r.height * view.h };
   }
 
+  /* Alt lets a point go off the grid, so a wall can sit anywhere between two grid lines. */
+  function gridOn(e) { return design.settings.snap && !(e && e.altKey); }
+
   function evtPoint(e, useSnap) {
     var p = toWorld(e.clientX, e.clientY);
-    if (useSnap !== false && design.settings.snap) p = Geom.snapPoint(p, design.settings.grid);
+    if (useSnap !== false && gridOn(e)) p = Geom.snapPoint(p, design.settings.grid);
     return p;
+  }
+
+  /* ───────── alignment ─────────
+     While a corner or a wall is drawn or dragged, it locks onto the x or y of any other wall
+     corner that lies within a few screen pixels, so a new wall lines up exactly with the one
+     above or beside it instead of landing just short of it or just past it. A guide line shows
+     the lock. Hold Ctrl to place a point without it. */
+  var ALIGN_PX = 8;
+
+  function alignTargets(skip, extra) {
+    var xs = [], ys = [];
+    function add(p) { xs.push({ v: p.x, p: p }); ys.push({ v: p.y, p: p }); }
+    design.walls.forEach(function (w) {
+      w.points.forEach(function (p, i) { if (!skip || !skip(w, i)) add(p); });
+    });
+    (extra || []).forEach(add);
+    return { xs: xs, ys: ys };
+  }
+
+  function nearestTarget(list, v, tol) {
+    var best = null;
+    list.forEach(function (t) {
+      var d = Math.abs(t.v - v);
+      if (d <= tol && (!best || d < best.d)) best = { d: d, t: t };
+    });
+    return best;
+  }
+
+  /*
+    Looks for a lock near the real cursor `p`, not the grid point, so a corner that sits off the
+    grid can still be reached; an axis that finds nothing falls back to `fallback` (the grid point).
+    axes: which coordinates may lock ({x: true, y: true} by default).
+  */
+  function alignPoint(p, skip, axes, extra, fallback) {
+    var tol = ALIGN_PX * ppu(), T = alignTargets(skip, extra);
+    var base = fallback || p;
+    var out = { x: base.x, y: base.y }, lines = [];
+    var bx = (!axes || axes.x) ? nearestTarget(T.xs, p.x, tol) : null;
+    var by = (!axes || axes.y) ? nearestTarget(T.ys, p.y, tol) : null;
+    if (bx) out.x = bx.t.v;
+    if (by) out.y = by.t.v;
+    if (bx) lines.push({ a: bx.t.p, b: out });
+    if (by) lines.push({ a: by.t.p, b: out });
+    return { p: out, guides: lines };
+  }
+
+  /* Best single shift that lines up any of `pts` with a target; used when a whole wall moves.
+     lockX / lockY say whether that axis found a lock at all. */
+  function alignShift(pts, skip) {
+    var tol = ALIGN_PX * ppu(), T = alignTargets(skip);
+    var sx = null, sy = null;
+    pts.forEach(function (q) {
+      var bx = nearestTarget(T.xs, q.x, tol), by = nearestTarget(T.ys, q.y, tol);
+      if (bx && (!sx || bx.d < sx.d)) sx = { d: bx.d, dv: bx.t.v - q.x, t: bx.t, q: q };
+      if (by && (!sy || by.d < sy.d)) sy = { d: by.d, dv: by.t.v - q.y, t: by.t, q: q };
+    });
+    var dx = sx ? sx.dv : 0, dy = sy ? sy.dv : 0, lines = [];
+    if (sx) lines.push({ a: sx.t.p, b: { x: sx.q.x + dx, y: sx.q.y + dy } });
+    if (sy) lines.push({ a: sy.t.p, b: { x: sy.q.x + dx, y: sy.q.y + dy } });
+    return { dx: dx, dy: dy, lockX: !!sx, lockY: !!sy, guides: lines };
+  }
+
+  /* Draft points: ortho keeps one axis fixed, so only the other one is free to line up. */
+  function draftPoint(raw, e) {
+    var pts = draft ? draft.points : [];
+    var p = gridOn(e) ? Geom.snapPoint(raw, design.settings.grid) : { x: raw.x, y: raw.y };
+    var axes = null;
+    if (pts.length && design.settings.ortho) {
+      var last = pts[pts.length - 1];
+      p = Geom.ortho(last, p);
+      var flat = p.y === last.y;
+      raw = flat ? { x: raw.x, y: last.y } : { x: last.x, y: raw.y };
+      axes = flat ? { x: true, y: false } : { x: false, y: true };
+    }
+    if (e && (e.ctrlKey || e.metaKey)) { guides = null; return p; }
+    var r = alignPoint(raw, null, axes, pts, p);
+    guides = r.guides.length ? r.guides : null;
+    return r.p;
   }
 
   function zoomAt(cx, cy, factor) {
@@ -2322,7 +2474,8 @@ var Editor = (function () {
       syncAspect();
       Render.draw(svg, design, {
         view: view, ppu: ppu(), interactive: true, showHandles: true, touch: coarse,
-        selection: selection, draft: draft, ghost: ghost, erase: erase, brush: brush
+        selection: selection, draft: draft, ghost: ghost, erase: erase, brush: brush,
+        guides: guides, pickedVertex: pickedVertex
       });
       drawBackgroundHandles();
     });
@@ -2387,6 +2540,7 @@ var Editor = (function () {
   function select(ids, additive) {
     var next = Array.isArray(ids) ? ids : (ids ? [ids] : []);
     selection = additive ? selection.concat(next.filter(function (i) { return selection.indexOf(i) < 0; })) : next;
+    if (pickedVertex && (selection.length !== 1 || selection[0] !== pickedVertex.wallId)) pickedVertex = null;
     requestRender();
     emit('select');
   }
@@ -2401,7 +2555,7 @@ var Editor = (function () {
     if (tool === t) return;
     finishDraft(false);
     tool = t;
-    ghost = null; erase = null; brush = null;
+    ghost = null; erase = null; brush = null; guides = null;
     if (t === 'brush') ensurePhotoCanvas();
     svg.style.cursor = (t === 'select') ? 'default' : 'crosshair';
     requestRender();
@@ -2417,6 +2571,7 @@ var Editor = (function () {
 
   function finishDraft(commitIt) {
     if (!draft) return;
+    guides = null;
     if (draft.kind === 'scale') { setDraft(null); requestRender(); return; }
     var pts = draft.points;
     // a double-click lands two points on the same spot — drop the repeat
@@ -2703,7 +2858,8 @@ var Editor = (function () {
     svg.setPointerCapture(e.pointerId);
 
     var info = { p: evtPoint(e), raw: evtPoint(e, false), hit: targetInfo(e),
-                 shift: e.shiftKey, cx: e.clientX, cy: e.clientY, id: e.pointerId };
+                 shift: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
+                 cx: e.clientX, cy: e.clientY, id: e.pointerId };
     if (e.pointerType === 'touch' && TAP_TOOLS[tool]) { tap = info; return; }
     act(info);
   }
@@ -2716,7 +2872,7 @@ var Editor = (function () {
       case 'wall': {
         if (!draft) setDraft({ kind: tool, points: [], cursor: p });
         var pts = draft.points;
-        if (pts.length && design.settings.ortho) p = Geom.ortho(pts[pts.length - 1], p);
+        p = draftPoint(raw, info);
         if (tool === 'room' && pts.length > 2 && Geom.dist(p, pts[0]) < (coarse ? 26 : 14) * ppu()) {
           finishDraft(true); return;
         }
@@ -2770,18 +2926,41 @@ var Editor = (function () {
 
     if (hit.kind === 'vertex') {
       if (selection.indexOf(hit.id) < 0) select(hit.id);
+      pickedVertex = { wallId: hit.id, index: hit.index };
+      emit('select');
       drag = { mode: 'vertex', id: hit.id, index: hit.index };
       return;
     }
-    if (hit.kind === 'addvertex') {
+    pickedVertex = null;
+    if (hit.kind === 'roomedge' && !info.shift) {
+      var edgeWall = Model.wallById(design, hit.id);
+      var edgeStart = edgeWall.points[hit.index], edgeEnd = edgeWall.points[(hit.index + 1) % edgeWall.points.length];
+      var edgeLength = Geom.dist(edgeStart, edgeEnd);
+      if (!edgeLength) return;
+      drag = { mode: 'roomedge', id: hit.id, index: hit.index, start: raw,
+               points: edgeWall.points.map(function (point) { return { x: point.x, y: point.y }; }),
+               nx: -(edgeEnd.y - edgeStart.y) / edgeLength, ny: (edgeEnd.x - edgeStart.x) / edgeLength };
+      return;
+    }
+    if (hit.kind === 'addvertex' || hit.kind === 'roomedge') {
       var wall = Model.wallById(design, hit.id);
       var n = wall.points.length;
       var mid = Geom.lerp(wall.points[hit.index], wall.points[(hit.index + 1) % n], 0.5);
+      var sideLength = Geom.dist(wall.points[hit.index], wall.points[(hit.index + 1) % n]);
+      if (design.openings.some(function (o) {
+        return o.pathId === wall.id && o.seg === hit.index && Math.abs(o.t - 0.5) * sideLength <= o.width / 2;
+      })) { emit('toast', 'Move the door or window away from the middle before adding a corner.'); return; }
       wall.points.splice(hit.index + 1, 0, mid);
       design.openings.forEach(function (o) {
-        if (o.pathId === wall.id && o.seg > hit.index) o.seg++;
+        if (o.pathId !== wall.id) return;
+        if (o.seg > hit.index) o.seg++;
+        else if (o.seg === hit.index) {
+          if (o.t < 0.5) o.t *= 2;
+          else { o.seg++; o.t = (o.t - 0.5) * 2; }
+        }
       });
-      drag = { mode: 'vertex', id: wall.id, index: hit.index + 1 };
+      pickedVertex = { wallId: wall.id, index: hit.index + 1 };
+      drag = { mode: 'vertex', id: wall.id, index: hit.index + 1, dirty: true };
       requestRender();
       return;
     }
@@ -2869,11 +3048,14 @@ var Editor = (function () {
     }
 
     if (draft) {
-      var c = evtPoint(e);
-      if (draft.points.length && design.settings.ortho && draft.kind !== 'scale') {
-        c = Geom.ortho(draft.points[draft.points.length - 1], c);
-      }
+      var c = draft.kind === 'scale' ? evtPoint(e) : draftPoint(evtPoint(e, false), e);
       draft.cursor = c;
+      ghost = null;
+      requestRender();
+    } else if ((tool === 'room' || tool === 'wall') && !drag) {
+      // before the first click: line the starting corner up too, and show where it locks
+      var at = draftPoint(evtPoint(e, false), e);
+      ghost = guides ? at : null;
       requestRender();
     }
     if (!drag) {
@@ -2901,19 +3083,47 @@ var Editor = (function () {
       return;
     }
 
+    if (drag.mode === 'roomedge') {
+      var edge = Model.wallById(design, drag.id);
+      if (!edge) return;
+      var rawOffset = (raw.x - drag.start.x) * drag.nx + (raw.y - drag.start.y) * drag.ny;
+      var offset = gridOn(e) ? Geom.snap(rawOffset, design.settings.grid) : rawOffset;
+      guides = null;
+      var en0 = drag.points.length, ea = drag.points[drag.index], eb = drag.points[(drag.index + 1) % en0];
+      var axisX = Math.abs(drag.nx) > 0.999, axisY = Math.abs(drag.ny) > 0.999;
+      if ((axisX || axisY) && !(e.ctrlKey || e.metaKey)) {
+        // a straight side lines up as a whole with the nearest corner of another wall
+        var moved = [{ x: ea.x + drag.nx * rawOffset, y: ea.y + drag.ny * rawOffset },
+                     { x: eb.x + drag.nx * rawOffset, y: eb.y + drag.ny * rawOffset }];
+        var ei = drag.index, ej = (drag.index + 1) % en0;
+        var sh = alignShift(moved, function (w, i) { return w.id === drag.id && (i === ei || i === ej); });
+        if (axisX ? sh.lockX : sh.lockY) {
+          offset = rawOffset + (axisX ? sh.dx : sh.dy) * (axisX ? drag.nx : drag.ny);
+          guides = sh.guides.filter(function (g) { return axisX ? g.a.x === g.b.x : g.a.y === g.b.y; });
+        }
+      }
+      var resized = Geom.moveRoomEdge(drag.points, drag.index, offset);
+      if (resized && design.openings.some(function (opening) {
+        if (opening.pathId !== edge.id) return false;
+        var next = (opening.seg + 1) % resized.length;
+        var needed = opening.width / (2 * Math.min(opening.t, 1 - opening.t));
+        return Geom.dist(resized[opening.seg], resized[next]) < needed &&
+               Geom.dist(drag.points[opening.seg], drag.points[next]) >= needed;
+      })) return;
+      if (resized) { edge.points = resized; drag.dirty = true; requestRender(); }
+      return;
+    }
+
     if (drag.mode === 'vertex') {
       var wall = Model.wallById(design, drag.id);
       if (!wall) return;
       var np = p;
-      if (design.settings.ortho) {
-        var n = wall.points.length;
-        var prev = wall.points[(drag.index - 1 + n) % n], next = wall.points[(drag.index + 1) % n];
-        var tol = 10 * ppu();
-        [prev, next].forEach(function (q) {
-          if (!q) return;
-          if (Math.abs(np.x - q.x) < tol) np = { x: q.x, y: np.y };
-          if (Math.abs(np.y - q.y) < tol) np = { x: np.x, y: q.y };
-        });
+      guides = null;
+      if (!(e.ctrlKey || e.metaKey)) {
+        // its own neighbours count too, so a side straightens itself when it comes close
+        var r = alignPoint(raw, function (w, i) { return w.id === wall.id && i === drag.index; }, null, null, np);
+        np = r.p;
+        guides = r.guides.length ? r.guides : null;
       }
       wall.points[drag.index] = np;
       drag.dirty = true;
@@ -2990,10 +3200,25 @@ var Editor = (function () {
     }
 
     if (drag.mode === 'move') {
-      var dx = raw.x - drag.start.x, dy = raw.y - drag.start.y;
-      if (design.settings.snap) {
+      var rdx = raw.x - drag.start.x, rdy = raw.y - drag.start.y;
+      var dx = rdx, dy = rdy;
+      if (gridOn(e)) {
         dx = Geom.snap(dx, design.settings.grid);
         dy = Geom.snap(dy, design.settings.grid);
+      }
+      guides = null;
+      if (!(e.ctrlKey || e.metaKey)) {
+        var movingPts = [];
+        selection.forEach(function (id) {
+          var sn = drag.snapshot[id];
+          if (sn && sn.points) sn.points.forEach(function (q) { movingPts.push({ x: q.x + rdx, y: q.y + rdy }); });
+        });
+        if (movingPts.length) {
+          var sh = alignShift(movingPts, function (w) { return selection.indexOf(w.id) >= 0; });
+          if (sh.lockX) dx = rdx + sh.dx;
+          if (sh.lockY) dy = rdy + sh.dy;
+          guides = sh.guides.length ? sh.guides : null;
+        }
       }
       if (Math.abs(dx) + Math.abs(dy) > 0) drag.moved = true;
       selection.forEach(function (id) {
@@ -3021,6 +3246,7 @@ var Editor = (function () {
   }
 
   function finishDrag() {
+    if (guides) { guides = null; requestRender(); }
     if (!drag) return;
     if (drag.mode === 'erase') {
       var whole = erase && erase.full;
@@ -3072,6 +3298,8 @@ var Editor = (function () {
     if (typing) return;
 
     var ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === 'Alt') e.preventDefault();      // Alt frees a drag from the grid; keep the browser menu shut
+    if (nudgeKey(e, ctrl)) return;
     if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
     if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelection(); return; }
@@ -3096,29 +3324,91 @@ var Editor = (function () {
       emit('change');
       return;
     }
-
-    var step = e.shiftKey ? design.settings.grid * 5 : design.settings.grid;
-    var nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (nudge && selection.length) {
-      e.preventDefault();
-      selection.forEach(function (id) {
-        var o = id === 'background' ? design.background : Model.anyById(design, id);
-        if (!o) return;
-        if (o.points) o.points = o.points.map(function (q) { return { x: q.x + nudge[0], y: q.y + nudge[1] }; });
-        else if (o.pathId) {
-          // openings only slide along their own wall
-          var f = Model.openingFrame(design, o);
-          if (f) {
-            var along = (nudge[0] * Math.cos(f.angle * Math.PI / 180) + nudge[1] * Math.sin(f.angle * Math.PI / 180));
-            o.t += along / Math.max(f.length, 1);
-            clampOpening(o);
-          }
-        }
-        else { o.x += nudge[0]; o.y += nudge[1]; }
-      });
-      commit();
-    }
   }
+
+  /*
+    Arrow keys nudge the selection: one grid step, five with Shift. Ctrl+arrow moves 1 plan unit
+    (1 cm at the default scale) and Ctrl+Shift+arrow 0.1 unit (1 mm), for lining a wall up by eye.
+    If a corner was the last thing clicked, only that corner moves.
+  */
+  function nudgeKey(e, ctrl) {
+    var g = design.settings.grid || 1;
+    var step = ctrl ? (e.shiftKey ? 0.1 : 1) : (e.shiftKey ? g * 5 : g);
+    var nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!nudge || !selection.length) return false;
+    e.preventDefault();
+    function shift(q) { return { x: round(q.x + nudge[0]), y: round(q.y + nudge[1]) }; }
+    var pv = pickedVertex && selection.length === 1 && selection[0] === pickedVertex.wallId
+      ? Model.wallById(design, pickedVertex.wallId) : null;
+    if (pv && pv.points[pickedVertex.index]) {
+      pv.points[pickedVertex.index] = shift(pv.points[pickedVertex.index]);
+      commit();
+      return true;
+    }
+    selection.forEach(function (id) {
+      var o = id === 'background' ? design.background : Model.anyById(design, id);
+      if (!o) return;
+      if (o.points) o.points = o.points.map(shift);
+      else if (o.pathId) {
+        // openings only slide along their own wall
+        var f = Model.openingFrame(design, o);
+        if (f) {
+          var along = (nudge[0] * Math.cos(f.angle * Math.PI / 180) + nudge[1] * Math.sin(f.angle * Math.PI / 180));
+          o.t += along / Math.max(f.length, 1);
+          clampOpening(o);
+        }
+      }
+      else { o.x += nudge[0]; o.y += nudge[1]; }
+    });
+    commit();
+    return true;
+  }
+  // keeps 0.1 steps from piling up float dust like 39.300000000000004
+  function round(v) { return Math.round(v * 1e6) / 1e6; }
+
+  /*
+    Lines up the corners that are meant to share an x or a y but miss by a little — the usual
+    result of a wall drawn on the grid next to one traced off it. Values closer than `tol` are
+    pulled to one: the room outline's value if the group has one, otherwise the commonest.
+  */
+  function lineUpWalls(tol) {
+    var moved = 0;
+    ['x', 'y'].forEach(function (axis) {
+      var all = [];
+      design.walls.forEach(function (w) {
+        w.points.forEach(function (p) { all.push({ p: p, v: p[axis], outline: w.kind === 'outline' }); });
+      });
+      all.sort(function (a, b) { return a.v - b.v; });
+      var groups = [], cur = null;
+      all.forEach(function (it) {
+        if (cur && it.v - cur[0].v <= tol) cur.push(it);
+        else { cur = [it]; groups.push(cur); }
+      });
+      groups.forEach(function (g) {
+        if (g.length < 2) return;
+        var ref = g.filter(function (it) { return it.outline; })[0];
+        if (!ref) {
+          var count = {};
+          g.forEach(function (it) { count[it.v] = (count[it.v] || 0) + 1; });
+          ref = g.reduce(function (best, it) { return count[it.v] > count[best.v] ? it : best; }, g[0]);
+        }
+        g.forEach(function (it) {
+          if (it.p[axis] !== ref.v) { it.p[axis] = ref.v; moved++; }
+        });
+      });
+    });
+    if (moved) commit();
+    return moved;
+  }
+
+  /* Exact position of one corner, typed in the side panel. */
+  function setVertex(wallId, index, x, y) {
+    var w = Model.wallById(design, wallId);
+    if (!w || !w.points[index] || !isFinite(x) || !isFinite(y)) return;
+    w.points[index] = { x: x, y: y };
+    commit();
+  }
+
   function onKeyUp(e) {
     if (e.code === 'Space') { spaceDown = false; svg.style.cursor = tool === 'select' ? 'default' : 'crosshair'; }
   }
@@ -3233,18 +3523,7 @@ var Editor = (function () {
 
   function renumberClockwise() {
     if (!design.markers.length) return;
-    var out = Model.outline(design);
-    var ref = design.markers.length > 2 ? design.markers : (out && out.points.length ? out.points : design.markers);
-    var c = Geom.centroid(ref);
-    design.markers
-      .slice()
-      .sort(function (a, b) {
-        // start at 12 o'clock and run clockwise
-        var aa = (Math.atan2(a.y - c.y, a.x - c.x) * 180 / Math.PI + 450) % 360;
-        var bb = (Math.atan2(b.y - c.y, b.x - c.x) * 180 / Math.PI + 450) % 360;
-        return aa - bb;
-      })
-      .forEach(function (m, i) { m.n = i + 1; });
+    Model.orderedSurveyMarkers(design).forEach(function (m, i) { m.n = i + 1; });
     commit();
   }
 
@@ -3305,6 +3584,9 @@ var Editor = (function () {
     select: select, selected: selected,
     getSelection: function () { return selection.slice(); },
     getPickedSegment: function () { return pickedSeg; },
+    getPickedVertex: function () { return pickedVertex; },
+    setVertex: setVertex,
+    lineUpWalls: lineUpWalls,
     deleteSelection: deleteSelection, duplicateSelection: duplicateSelection,
     markersOnEveryWall: markersOnEveryWall, renumberClockwise: renumberClockwise,
     nameMarkers: nameMarkers,
@@ -3486,6 +3768,12 @@ var Editor = (function () {
   $('btnRotR').addEventListener('click', function () { turnPlan(90); });
   $('btnRotMinus').addEventListener('click', function () { turnPlan(-Math.abs(parseFloat($('pRotate').value) || 0)); });
   $('btnRotPlus').addEventListener('click', function () { turnPlan(Math.abs(parseFloat($('pRotate').value) || 0)); });
+
+  $('btnLineUp').addEventListener('click', function () {
+    var d = Editor.getDesign();
+    var n = Editor.lineUpWalls((d.settings.wallThickness || 14) / 2);
+    toast(n ? 'Lined up ' + n + (n === 1 ? ' corner.' : ' corners.') + ' Ctrl+Z undoes it.' : 'Every wall already lines up.');
+  });
 
   $('btnAutoMarkers').addEventListener('click', function () {
     var n = Editor.markersOnEveryWall();
@@ -3706,6 +3994,21 @@ var Editor = (function () {
         box.appendChild(note('Click any side of the wall to set just that one — useful when a single barrier is lead-lined.'));
       }
 
+      var pv = Editor.getPickedVertex();
+      if (pv && pv.wallId === o.id && o.points[pv.index]) {
+        var cp = o.points[pv.index], ci = pv.index;
+        var exact = function (v) {
+          var i = document.createElement('input');
+          i.type = 'number'; i.step = 'any'; i.value = Math.round(v * 1000) / 1000;
+          return i;
+        };
+        var cx = exact(cp.x), cy = exact(cp.y);
+        var apply = function () { Editor.setVertex(o.id, ci, parseFloat(cx.value), parseFloat(cy.value)); };
+        cx.addEventListener('change', apply); cy.addEventListener('change', apply);
+        box.appendChild(field('Corner #' + (ci + 1) + ' — X', cx));
+        box.appendChild(field('Corner #' + (ci + 1) + ' — Y', cy));
+      }
+
       box.appendChild(checkRow('Closed loop', o.closed, function (v) { o.closed = v; Editor.commit(); }));
       box.appendChild(checkRow('This is the room outline', o.kind === 'outline', function (v) {
         if (v) d.walls.forEach(function (w) { w.kind = w === o ? 'outline' : 'partition'; });
@@ -3713,6 +4016,7 @@ var Editor = (function () {
         Editor.commit();
       }));
       box.appendChild(note(o.points.length + ' corners. Drag a square handle to move a corner, or a faint dot to add one.'));
+      box.appendChild(note('Corners and walls lock onto other walls\' corners as you drag (pink guide). Hold Alt to leave the grid, Ctrl to skip the lock. Arrow keys move the picked corner, or the whole wall if no corner is picked: Ctrl+arrow 1 unit, Ctrl+Shift+arrow 0.1 unit.'));
       return;
     }
 
@@ -3893,10 +4197,9 @@ var Editor = (function () {
     d.name = $('docName').value || 'Untitled room';
     track('Export', { as: what });          // which way out of the app actually gets used
     if (what === 'svg') Exporters.exportSVG(d);
-    else if (what === 'png2') Exporters.exportPNG(d, 2).catch(function (err) { toast(err.message); });
-    else if (what === 'png4') Exporters.exportPNG(d, 4).catch(function (err) { toast(err.message); });
+    else if (what === 'png1') Exporters.exportPNG(d, 1).catch(function (err) { toast(err.message); });
     else if (what === 'json') Exporters.exportJSON(d);
-    else if (what === 'clip') Exporters.copyPNG(d, 2).then(function () { toast('Copied — paste it into your report.'); },
+    else if (what === 'clip') Exporters.copyPNG(d, 1).then(function () { toast('Copied — paste it into your report.'); },
                                                           function (err) { toast(err.message); });
     else if (what === 'app') shareApp();
     else if (what === 'table' || what === 'tablecsv') surveyTable(d, what === 'table');
